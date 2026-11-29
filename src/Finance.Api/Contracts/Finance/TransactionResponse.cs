@@ -11,4 +11,5 @@ public sealed record TransactionResponse(
     Guid AccountId,
     string AccountName,
     Guid? CategoryId,
-    string? CategoryName);
+    string? CategoryName,
+    string? ParentCategoryName = null);

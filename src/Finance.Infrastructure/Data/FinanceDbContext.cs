@@ -39,6 +39,7 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options)
             entity.Property(account => account.Name)
                 .HasMaxLength(100)
                 .IsRequired();
+            entity.Property(account => account.Description).HasMaxLength(500);
             entity.Property(account => account.Currency)
                 .HasMaxLength(3)
                 .IsFixedLength()
@@ -56,6 +57,7 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options)
             entity.Property(category => category.Name)
                 .HasMaxLength(100)
                 .IsRequired();
+            entity.Property(category => category.Description).HasMaxLength(500);
             entity.HasIndex(category => new { category.BudgetSpaceId, category.ParentCategoryId, category.Name })
                 .IsUnique();
             entity.HasOne(category => category.BudgetSpace)

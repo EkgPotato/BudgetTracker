@@ -1,50 +1,71 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { ElMessageBox } from 'element-plus'
 import { api, apiErrorMessage } from '@/api'
 import { t } from '@/i18n'
 import { formatMoney } from '@/money'
-import { accountTypeLabel, type Account, type AccountType, type BudgetSpace } from '@/types'
+import { useBudgetSpace } from '@/budgetSpace'
+import { accountTypeLabel, type Account, type AccountType } from '@/types'
 import TransferView from './TransferView.vue'
 
 const accounts = ref<Account[]>([])
-const spaces = ref<BudgetSpace[]>([])
 const error = ref('')
 const saved = ref('')
 const loading = ref(true)
 const busy = ref(false)
-const form = ref<{ name: string; budgetSpaceId: string; type: AccountType; openingBalance: number }>({ name: '', budgetSpaceId: '', type: 'bank', openingBalance: 0 })
+const editingAccount = ref<Account | null>(null)
+const { activeId, setSpaces } = useBudgetSpace()
+const form = ref<{ name: string; description: string; type: AccountType; openingBalance: number }>({ name: '', description: '', type: 'bank', openingBalance: 0 })
+const activeAccounts = computed(() => accounts.value.filter(account => account.budgetSpaceId === activeId.value && account.isActive !== false))
 
 async function load(): Promise<void> {
-  loading.value = true
-  error.value = ''
-  try {
-    [accounts.value, spaces.value] = await Promise.all([api.accounts(), api.spaces()])
-    form.value.budgetSpaceId ||= spaces.value[0]?.id ?? ''
-  } catch (caughtError: unknown) {
-    error.value = apiErrorMessage(caughtError, t('finance.accounts.loadError'))
-  } finally {
-    loading.value = false
-  }
+  loading.value = true; error.value = ''
+  try { const [allAccounts, loadedSpaces] = await Promise.all([api.accounts(), api.spaces()]); accounts.value = allAccounts; setSpaces(loadedSpaces) }
+  catch (caughtError: unknown) { error.value = apiErrorMessage(caughtError, t('finance.accounts.loadError')) }
+  finally { loading.value = false }
 }
 
 async function save(): Promise<void> {
   if (busy.value) return
-  error.value = ''
-  saved.value = ''
-  if (!form.value.budgetSpaceId) { error.value = t('finance.accounts.selectBudgetSpace'); return }
-  if (!Number.isFinite(form.value.openingBalance)) { error.value = t('finance.accounts.invalidOpeningBalance'); return }
-
+  error.value = ''; saved.value = ''
+  if (!activeId.value) { error.value = t('finance.accounts.selectBudgetSpace'); return }
+  if (!editingAccount.value && !Number.isFinite(form.value.openingBalance)) { error.value = t('finance.accounts.invalidOpeningBalance'); return }
   busy.value = true
   try {
-    await api.createAccount(form.value)
-    saved.value = t('finance.accounts.created')
-    form.value = { name: '', budgetSpaceId: form.value.budgetSpaceId, type: 'bank', openingBalance: 0 }
+    if (editingAccount.value) {
+      await api.updateAccount(editingAccount.value.id, { ...form.value, budgetSpaceId: activeId.value, openingBalance: 0 })
+      saved.value = t('finance.accounts.updated')
+    } else {
+      await api.createAccount({ ...form.value, budgetSpaceId: activeId.value })
+      saved.value = t('finance.accounts.created')
+    }
+    form.value = { name: '', description: '', type: 'bank', openingBalance: 0 }
+    editingAccount.value = null
     await load()
-  } catch (caughtError: unknown) {
-    error.value = apiErrorMessage(caughtError, t('finance.accounts.createError'))
-  } finally {
-    busy.value = false
-  }
+    window.dispatchEvent(new Event('grosik:accounts-changed'))
+  } catch (caughtError: unknown) { error.value = apiErrorMessage(caughtError, t('finance.accounts.createError')) }
+  finally { busy.value = false }
+}
+
+async function archive(account: Account): Promise<void> {
+  try { await ElMessageBox.confirm(t('finance.accounts.archiveConfirm'), account.name, { confirmButtonText: t('finance.accounts.archive'), cancelButtonText: t('finance.transactions.cancel'), type: 'warning' }) }
+  catch { return }
+  busy.value = true; error.value = ''
+  try { await api.archiveAccount(account.id); await load(); window.dispatchEvent(new Event('grosik:accounts-changed')) }
+  catch (caught: unknown) { error.value = apiErrorMessage(caught, t('finance.accounts.createError')) }
+  finally { busy.value = false }
+}
+
+function openEdit(account: Account): void {
+  editingAccount.value = account
+  form.value = { name: account.name, description: account.description ?? '', type: account.type, openingBalance: 0 }
+  error.value = ''
+}
+
+function cancelEdit(): void {
+  editingAccount.value = null
+  form.value = { name: '', description: '', type: 'bank', openingBalance: 0 }
+  error.value = ''
 }
 
 onMounted(() => { void load() })
@@ -53,24 +74,24 @@ onMounted(() => { void load() })
 <template>
   <div class="accounts-page"><div class="grid two wide-first">
     <section class="panel" aria-live="polite">
-      <div class="panel-title"><h2>{{ t('finance.accounts.activeAccounts') }}</h2><span>{{ t('finance.accounts.count', { count: accounts.length }) }}</span></div>
+      <div class="panel-title"><h2>{{ t('finance.accounts.activeAccounts') }}</h2><span>{{ t('finance.accounts.count', { count: activeAccounts.length }) }}</span></div>
       <p v-if="loading" class="muted">{{ t('finance.accounts.loading') }}</p>
       <template v-else>
-        <div v-for="account in accounts" :key="account.id" class="account-row"><span class="account-icon">▣</span><span>{{ account.name }}<small>{{ accountTypeLabel(account.type) }}</small></span><strong>{{ formatMoney(account.balance) }}</strong></div>
-        <p v-if="!accounts.length && !error" class="empty">{{ t('finance.accounts.empty') }}</p>
+        <div v-for="account in activeAccounts" :key="account.id" class="account-row"><span class="account-icon">▣</span><span>{{ account.name }}<small>{{ accountTypeLabel(account.type) }}<template v-if="account.description"> · {{ account.description }}</template></small></span><strong>{{ formatMoney(account.balance) }}</strong><div class="account-actions"><el-button text size="small" :disabled="busy" @click="openEdit(account)">{{ t('finance.accounts.edit') }}</el-button><el-button text type="danger" size="small" :disabled="busy" @click="archive(account)">{{ t('finance.accounts.archive') }}</el-button></div></div>
+        <p v-if="!activeAccounts.length && !error" class="empty">{{ t('finance.accounts.empty') }}</p>
         <div v-if="error" class="notice" role="alert">{{ error }} <el-button @click="load">{{ t('operations.retry') }}</el-button></div>
       </template>
     </section>
 
-    <section class="panel"><h2>{{ t('finance.accounts.newAccount') }}</h2><form novalidate @submit.prevent="save">
+    <section class="panel"><h2>{{ editingAccount ? t('finance.accounts.editTitle') : t('finance.accounts.newAccount') }}</h2><form novalidate @submit.prevent="save">
       <label>{{ t('finance.accounts.name') }}<el-input v-model.trim="form.name" required :placeholder="t('finance.accounts.namePlaceholder')" /></label>
-      <label>{{ t('finance.accounts.budgetSpace') }}<el-select v-model="form.budgetSpaceId" filterable><el-option v-for="space in spaces" :key="space.id" :value="space.id" :label="space.name" /></el-select></label>
-      <label>{{ t('finance.accounts.type') }}<el-select v-model="form.type"><el-option v-for="kind in (['cash', 'bank', 'savings', 'deposit', 'investment', 'liability'] as const)" :key="kind" :value="kind" :label="t(`finance.accountTypes.${kind}`)" /></el-select></label>
-      <label>{{ t('finance.accounts.openingBalance') }}<el-input v-model.number="form.openingBalance" type="number" step="0.01" /></label>
+      <label>{{ t('finance.accounts.description') }}<el-input v-model.trim="form.description" :placeholder="t('finance.accounts.descriptionPlaceholder')" /></label>
+      <label>{{ t('finance.accounts.type') }}<el-select v-model="form.type"><el-option value="bank" :label="t('finance.accountTypes.bank')" /><el-option value="savings" :label="t('finance.accountTypes.savings')" /></el-select></label>
+      <label v-if="!editingAccount">{{ t('finance.accounts.openingBalance') }}<el-input v-model.number="form.openingBalance" type="number" step="0.01" /></label>
       <p v-if="error" class="notice">{{ error }}</p><p v-if="saved" class="success">{{ saved }}</p>
-      <el-button type="primary" native-type="submit" :disabled="busy || loading">{{ busy ? t('finance.accounts.saving') : t('finance.accounts.add') }}</el-button>
+      <div class="account-form-actions"><el-button v-if="editingAccount" :disabled="busy" @click="cancelEdit">{{ t('finance.transactions.cancel') }}</el-button><el-button type="primary" native-type="submit" :disabled="busy || loading">{{ busy ? t('finance.accounts.saving') : (editingAccount ? t('finance.accounts.save') : t('finance.accounts.add')) }}</el-button></div>
     </form></section>
-  </div><TransferView :key="accounts.map(account => account.id).join(',')" @transferred="load" /></div>
+  </div><TransferView :key="activeId" :budget-space-id="activeId" @transferred="load" /></div>
 </template>
 
-<style scoped>.accounts-page{display:grid;gap:24px}</style>
+<style scoped>.accounts-page{display:grid;gap:24px}.account-row{grid-template-columns:auto minmax(0,1fr) auto auto}.account-actions{display:flex;gap:4px;align-items:center}.account-form-actions{display:flex;justify-content:flex-end;gap:8px}</style>

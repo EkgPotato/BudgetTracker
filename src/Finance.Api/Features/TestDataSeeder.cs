@@ -41,7 +41,6 @@ public static class TestDataSeeder
         var space = new BudgetSpace { Name = "Home budget", OwnerId = user.Id };
         var personalAccount = new Account { BudgetSpace = space, Name = "Personal account", Type = AccountType.Bank };
         var savingsAccount = new Account { BudgetSpace = space, Name = "Savings", Type = AccountType.Savings };
-        var cashAccount = new Account { BudgetSpace = space, Name = "Wallet", Type = AccountType.Cash };
 
         var salary = new Category { BudgetSpace = space, Name = "Salary", AppliesTo = TransactionKind.Income, SortOrder = 10 };
         var home = new Category { BudgetSpace = space, Name = "Home", AppliesTo = TransactionKind.Expense, SortOrder = 20 };
@@ -51,7 +50,7 @@ public static class TestDataSeeder
         var leisure = new Category { BudgetSpace = space, Name = "Leisure", AppliesTo = TransactionKind.Expense, SortOrder = 50 };
         var today = DateOnly.FromDateTime(DateTime.Today);
 
-        database.AddRange(space, personalAccount, savingsAccount, cashAccount, salary, groceries, home, bills, transport, leisure);
+        database.AddRange(space, personalAccount, savingsAccount, salary, groceries, home, bills, transport, leisure);
         database.Transactions.AddRange(
             new FinancialTransaction { Account = personalAccount, Kind = TransactionKind.OpeningBalance, Amount = 3_200m, OccurredOn = today.AddDays(-20), Description = "Opening balance" },
             new FinancialTransaction { Account = personalAccount, Category = salary, Kind = TransactionKind.Income, Amount = 8_700m, OccurredOn = today.AddDays(-10), Description = "Salary" },
@@ -59,8 +58,7 @@ public static class TestDataSeeder
             new FinancialTransaction { Account = personalAccount, Category = groceries, Kind = TransactionKind.Expense, Amount = 286.40m, OccurredOn = today.AddDays(-5), Description = "Weekly groceries" },
             new FinancialTransaction { Account = personalAccount, Category = transport, Kind = TransactionKind.Expense, Amount = 154.80m, OccurredOn = today.AddDays(-3), Description = "Fuel" },
             new FinancialTransaction { Account = personalAccount, Category = leisure, Kind = TransactionKind.Expense, Amount = 89.90m, OccurredOn = today.AddDays(-1), Description = "Cinema" },
-            new FinancialTransaction { Account = savingsAccount, Kind = TransactionKind.OpeningBalance, Amount = 12_500m, OccurredOn = today.AddDays(-20), Description = "Opening savings balance" },
-            new FinancialTransaction { Account = cashAccount, Kind = TransactionKind.OpeningBalance, Amount = 250m, OccurredOn = today.AddDays(-20), Description = "Cash" });
+            new FinancialTransaction { Account = savingsAccount, Kind = TransactionKind.OpeningBalance, Amount = 12_500m, OccurredOn = today.AddDays(-20), Description = "Opening savings balance" });
         await database.SaveChangesAsync(cancellationToken);
     }
 }

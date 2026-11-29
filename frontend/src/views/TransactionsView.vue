@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ElMessageBox } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 import TransactionFilters from '@/components/transactions/TransactionFilters.vue'
 import { api, apiErrorMessage } from '@/api'
@@ -7,8 +8,9 @@ import { useTransactions } from '@/composables/useTransactions'
 import { localDateInputValue } from '@/date'
 import { t } from '@/i18n'
 import { formatMoney } from '@/money'
-import type { TransactionKind } from '@/types'
+import type { Transaction, TransactionKind } from '@/types'
 import { isDebit, operationLabel } from '@/operations'
+import { useBudgetSpace } from '@/budgetSpace'
 import '@/locales/operationMessages'
 
 const route = useRoute()
@@ -20,6 +22,7 @@ const saved = ref('')
 const pageError = ref('')
 const pageMessage = ref('')
 const loading = ref(false)
+const editing = ref<Transaction | null>(null)
 const form = ref({ accountId: '', categoryId: '', kind: 'expense' as TransactionKind, amount: 0, occurredOn: localDateInputValue(), description: '' })
 
 const {
@@ -36,14 +39,22 @@ const {
   applyPreset,
   resetFilters,
 } = useTransactions()
+const { activeId } = useBudgetSpace()
 
-const availableCategories = computed(() => categories.value.filter(category => category.appliesTo === form.value.kind))
+const activeAccounts = computed(() => accounts.value.filter(account => account.budgetSpaceId === activeId.value && account.isActive !== false))
+const activeCategories = computed(() => categories.value.filter(category => category.budgetSpaceId === activeId.value && category.isActive !== false))
+const availableCategories = computed(() => activeCategories.value.filter(category => category.appliesTo === form.value.kind))
+function parentCategoryName(row: { categoryId?: string | null; parentCategoryName?: string }): string {
+  if (row.parentCategoryName) return row.parentCategoryName
+  const category = categories.value.find(item => item.id === row.categoryId)
+  return category?.parentCategoryId ? categories.value.find(item => item.id === category.parentCategoryId)?.name ?? '' : ''
+}
 let initialized = false
 let resultsVersion = 0
 
 async function loadPage(): Promise<void> {
   await load()
-  form.value.accountId ||= accounts.value[0]?.id ?? ''
+  form.value.accountId ||= activeAccounts.value[0]?.id ?? ''
   form.value.categoryId ||= availableCategories.value[0]?.id ?? ''
 }
 
@@ -68,10 +79,27 @@ watch(filters, () => {
   else void refreshResults()
 }, { deep: true, flush: 'post' })
 watch(page, () => { if (initialized) void refreshResults() })
+watch(activeId, () => {
+  form.value.accountId = ''
+  form.value.categoryId = ''
+  filters.value.accountIds = []
+  filters.value.categoryIds = []
+  page.value = 1
+  void refreshPage()
+})
 
 function openModal(): void {
   error.value = ''
   saved.value = ''
+  editing.value = null
+  isModalOpen.value = true
+}
+
+function openEdit(row: Transaction): void {
+  if (row.kind !== 'income' && row.kind !== 'expense') return
+  editing.value = row
+  error.value = ''; saved.value = ''
+  form.value = { accountId: row.accountId, categoryId: row.categoryId ?? '', kind: row.kind, amount: row.amount, occurredOn: row.occurredOn, description: row.description ?? '' }
   isModalOpen.value = true
 }
 
@@ -88,19 +116,30 @@ async function save(): Promise<void> {
 
   busy.value = true
   try {
-    await api.createTransaction(form.value)
+    if (editing.value) await api.updateTransaction(editing.value.id, form.value)
+    else await api.createTransaction(form.value)
   } catch (caughtError: unknown) {
     error.value = apiErrorMessage(caughtError, t('finance.transactions.saveError'))
     busy.value = false
     return
   }
-  form.value.amount = 0
-  form.value.description = ''
+  if (!editing.value) { form.value.amount = 0; form.value.description = '' }
   isModalOpen.value = false
-  pageMessage.value = t('finance.transactions.saved')
+  pageMessage.value = editing.value ? t('finance.transactions.updated') : t('finance.transactions.saved')
+  editing.value = null
   await refreshPage()
   if (pageError.value) pageMessage.value = t('operations.refreshFailed')
   busy.value = false
+}
+
+async function remove(row: Transaction): Promise<void> {
+  if (row.kind !== 'income' && row.kind !== 'expense') return
+  try { await ElMessageBox.confirm(t('finance.transactions.deleteConfirm'), row.description || operationLabel(row.kind), { type: 'warning', confirmButtonText: t('finance.transactions.delete'), cancelButtonText: t('finance.transactions.cancel') }) }
+  catch { return }
+  loading.value = true; pageError.value = ''
+  try { await api.deleteTransaction(row.id); pageMessage.value = t('finance.transactions.deleted'); await refreshPage() }
+  catch (caught: unknown) { pageError.value = apiErrorMessage(caught, t('finance.transactions.saveError')) }
+  finally { loading.value = false }
 }
 
 watch(() => route.query.add, value => {
@@ -129,8 +168,8 @@ onBeforeUnmount(() => {
     <div v-if="pageError" class="notice" role="alert">{{ pageError }} <el-button @click="refreshPage">{{ t('operations.retry') }}</el-button></div>
 
     <TransactionFilters
-      :accounts="accounts"
-      :categories="categories"
+      :accounts="activeAccounts"
+      :categories="activeCategories"
       :filters="filters"
       :date-preset="datePreset"
       @clear="resetFilters"
@@ -143,24 +182,26 @@ onBeforeUnmount(() => {
       <el-table v-loading="loading" :data="filteredItems" :empty-text="pageError ? t('finance.transactions.loadError') : t('finance.transactions.empty')" style="width:100%">
         <el-table-column :label="t('finance.transactions.description')" min-width="180"><template #default="{ row }">{{ row.description || operationLabel(row.kind) }}</template></el-table-column>
         <el-table-column :label="t('finance.transactions.kind')" min-width="160"><template #default="{ row }">{{ operationLabel(row.kind) }}</template></el-table-column>
-        <el-table-column :label="t('finance.transactions.category')" min-width="150"><template #default="{ row }">{{ row.categoryName || t('finance.transactions.noCategory') }}</template></el-table-column>
+        <el-table-column :label="t('finance.transactions.category')" min-width="150"><template #default="{ row }">{{ parentCategoryName(row) || (row.categoryName && !categories.find(item => item.id === row.categoryId)?.parentCategoryId ? row.categoryName : t('finance.transactions.noCategory')) }}</template></el-table-column>
+        <el-table-column :label="t('finance.transactions.subcategory')" min-width="150"><template #default="{ row }">{{ categories.find(item => item.id === row.categoryId)?.parentCategoryId ? row.categoryName : '—' }}</template></el-table-column>
         <el-table-column prop="accountName" :label="t('finance.transactions.account')" min-width="150" />
         <el-table-column prop="occurredOn" :label="t('finance.transactions.date')" min-width="120" />
         <el-table-column :label="t('finance.transactions.amount')" min-width="130" align="right"><template #default="{ row }"><strong :class="isDebit(row.kind) ? 'expense' : 'income'">{{ isDebit(row.kind) ? '−' : '+' }}{{ formatMoney(row.amount) }}</strong></template></el-table-column>
+        <el-table-column :label="t('finance.transactions.actions')" min-width="130" fixed="right"><template #default="{ row }"><template v-if="row.kind === 'income' || row.kind === 'expense'"><el-button text size="small" @click="openEdit(row)">{{ t('finance.transactions.edit') }}</el-button><el-button text type="danger" size="small" @click="remove(row)">{{ t('finance.transactions.delete') }}</el-button></template><span v-else class="muted">—</span></template></el-table-column>
       </el-table>
       <el-pagination v-if="total > pageSize" v-model:current-page="page" :page-size="pageSize" :total="total" layout="prev, pager, next" />
     </section>
   </div>
 
-  <el-dialog v-model="isModalOpen" :title="t('finance.transactions.modalTitle')" width="min(620px, 92vw)" :close-on-click-modal="!busy" :close-on-press-escape="!busy" :show-close="!busy" destroy-on-close>
+  <el-dialog v-model="isModalOpen" :title="editing ? t('finance.transactions.editTitle') : t('finance.transactions.modalTitle')" width="min(620px, 92vw)" :close-on-click-modal="!busy" :close-on-press-escape="!busy" :show-close="!busy" destroy-on-close>
         <section class="transaction-modal">
           <form novalidate @submit.prevent="save">
             <label>{{ t('finance.transactions.kind') }}<el-select v-model="form.kind" @change="form.categoryId = availableCategories[0]?.id || ''"><el-option value="expense" :label="t('finance.transactions.expense')" /><el-option value="income" :label="t('finance.transactions.income')" /></el-select></label>
-            <div class="modal-two-columns"><label>{{ t('finance.transactions.account') }}<el-select v-model="form.accountId" filterable><el-option v-for="account in accounts" :key="account.id" :value="account.id" :label="account.name" /></el-select></label><label>{{ t('finance.transactions.category') }}<el-select v-model="form.categoryId" filterable><el-option v-for="category in availableCategories" :key="category.id" :value="category.id" :label="`${category.parentCategoryId ? '↳ ' : ''}${category.name}`" /></el-select></label></div>
+            <div class="modal-two-columns"><label>{{ t('finance.transactions.account') }}<el-select v-model="form.accountId" filterable><el-option v-for="account in activeAccounts" :key="account.id" :value="account.id" :label="account.name" /></el-select></label><label>{{ t('finance.transactions.category') }}<el-select v-model="form.categoryId" filterable><el-option v-for="category in availableCategories" :key="category.id" :value="category.id" :label="`${category.parentCategoryId ? '↳ ' : ''}${category.name}`" /></el-select></label></div>
             <div class="modal-two-columns"><label>{{ t('finance.transactions.amount') }}<el-input v-model.number="form.amount" step="0.01" type="number" inputmode="decimal" required /></label><label>{{ t('finance.transactions.date') }}<el-date-picker v-model="form.occurredOn" type="date" value-format="YYYY-MM-DD" format="DD/MM/YYYY" :clearable="false" style="width:100%" /></label></div>
             <label>{{ t('finance.transactions.description') }}<el-input v-model.trim="form.description" :placeholder="t('finance.transactions.descriptionPlaceholder')" /></label>
             <p v-if="error" class="notice">{{ error }}</p><p v-if="saved" class="success">{{ saved }}</p>
-            <footer><el-button :disabled="busy" @click="closeModal">{{ t('finance.transactions.cancel') }}</el-button><el-button type="primary" native-type="submit" :loading="busy">{{ busy ? t('finance.transactions.saving') : t('finance.transactions.save') }}</el-button></footer>
+            <footer><el-button :disabled="busy" @click="closeModal">{{ t('finance.transactions.cancel') }}</el-button><el-button type="primary" native-type="submit" :loading="busy">{{ busy ? t('finance.transactions.saving') : (editing ? t('finance.transactions.update') : t('finance.transactions.save')) }}</el-button></footer>
           </form>
         </section>
   </el-dialog>

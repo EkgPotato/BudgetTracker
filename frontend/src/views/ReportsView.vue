@@ -5,6 +5,7 @@ import { dateRangeForPreset, type DateRangePreset } from '@/dateRange'
 import { t } from '@/i18n'
 import { formatCents, formatMoney, toCents } from '@/money'
 import type { DateRangeReport } from '@/types'
+import { useBudgetSpace } from '@/budgetSpace'
 
 const preset = ref<DateRangePreset>('month')
 const from = ref('')
@@ -12,6 +13,7 @@ const to = ref('')
 const report = ref<DateRangeReport>()
 const error = ref('')
 let requestVersion = 0
+const { activeId } = useBudgetSpace()
 const title = computed(() => t(`finance.reports.title${preset.value[0].toUpperCase()}${preset.value.slice(1)}`))
 const balanceCents = computed(() => toCents(report.value?.income ?? 0) - toCents(report.value?.expenses ?? 0))
 function applyPreset(): void {
@@ -25,13 +27,14 @@ async function load(): Promise<void> {
   error.value = ''
   if (!from.value || !to.value || from.value > to.value) { error.value = t('finance.reports.invalidRange'); report.value = undefined; return }
   try {
-    const result = await api.reportRange(from.value, to.value)
+    const result = await api.reportRange(from.value, to.value, activeId.value)
     if (version === requestVersion) report.value = result
   } catch (caught: unknown) {
     if (version === requestVersion) { report.value = undefined; error.value = apiErrorMessage(caught, t('finance.reports.loadError')) }
   }
 }
 watch(preset, () => { if (preset.value !== 'custom') applyPreset(); void load() })
+watch(activeId, () => { void load() })
 onMounted(() => { applyPreset(); void load() })
 </script>
 

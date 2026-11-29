@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { api } from '@/api'
 import { formatMoney, t } from '@/i18n'
 import { accountTypeLabel, type Dashboard } from '@/types'
@@ -8,6 +8,7 @@ import { toCents } from '@/money'
 import type { DateRangeReport } from '@/types'
 import '@/locales/operationMessages'
 import { isDebit, operationLabel } from '@/operations'
+import { useBudgetSpace } from '@/budgetSpace'
 const data = ref<Dashboard>(); const error = ref('')
 const report = ref<DateRangeReport>()
 const categoryBreakdown = computed(() => (report.value?.categories ?? [])
@@ -18,16 +19,31 @@ const maxCategoryCents = computed(() => Math.max(1, ...categoryBreakdown.value.m
 const analytics = { categoryBreakdown, maxCategoryCents }
 const analyticsError = ref(false)
 const analyticsLoading = ref(false)
-async function loadAnalytics(): Promise<void> {
+const { activeId } = useBudgetSpace()
+let requestVersion = 0
+async function loadAnalytics(budgetSpaceId: string, version: number): Promise<void> {
   analyticsError.value = false
   analyticsLoading.value = true
-  try { const range = dateRangeForPreset('month'); report.value = await api.reportRange(range.from, range.to) } catch { analyticsError.value = true }
-  finally { analyticsLoading.value = false }
+  try {
+    const range = dateRangeForPreset('month')
+    const result = await api.reportRange(range.from, range.to, budgetSpaceId)
+    if (version === requestVersion) report.value = result
+  } catch { if (version === requestVersion) analyticsError.value = true }
+  finally { if (version === requestVersion) analyticsLoading.value = false }
 }
-onMounted(async () => {
-  try { data.value = await api.dashboard() } catch { error.value = t('finance.dashboard.loadError'); return }
-  await loadAnalytics()
-})
+async function load(): Promise<void> {
+  const version = ++requestVersion
+  const budgetSpaceId = activeId.value
+  error.value = ''
+  try {
+    const result = await api.dashboard(budgetSpaceId)
+    if (version !== requestVersion) return
+    data.value = result
+  } catch { if (version === requestVersion) error.value = t('finance.dashboard.loadError'); return }
+  await loadAnalytics(budgetSpaceId, version)
+}
+watch(activeId, () => { void load() })
+onMounted(() => { void load() })
 </script>
 <template><div v-if="error" class="notice">{{ error }}</div><template v-else>
   <section class="stats" v-if="data"><article><span>{{ t('finance.dashboard.totalBalance') }}</span><strong>{{ formatMoney(data.totalBalance) }}</strong><small>{{ t('finance.dashboard.activeAccounts') }}</small></article><article><span>{{ t('finance.dashboard.monthlyIncome') }}</span><strong class="positive">{{ formatMoney(data.incomeThisMonth) }}</strong><small>{{ t('finance.dashboard.actualIncome') }}</small></article><article><span>{{ t('finance.dashboard.monthlyExpenses') }}</span><strong class="negative">{{ formatMoney(data.expenseThisMonth) }}</strong><small>{{ t('finance.dashboard.actualExpenses') }}</small></article></section>

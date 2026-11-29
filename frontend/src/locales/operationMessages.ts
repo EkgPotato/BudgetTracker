@@ -7,8 +7,8 @@ registerTranslations({
     'operations.analyticsFailed': 'Unable to load expense categories.',
     'operations.analyticsLoading': 'Loading expense categories…',
     'operations.categorySaved': 'Category saved.',
-    'operations.transferDebit': 'Transfer to another account',
-    'operations.transferCredit': 'Transfer from another account',
+    'operations.transferDebit': 'Outgoing transfer',
+    'operations.transferCredit': 'Incoming transfer',
     'operations.openingBalance': 'Opening balance',
   },
   pl: {
@@ -17,8 +17,8 @@ registerTranslations({
     'operations.analyticsFailed': 'Nie udało się pobrać kategorii wydatków.',
     'operations.analyticsLoading': 'Ładowanie kategorii wydatków…',
     'operations.categorySaved': 'Zapisano kategorię.',
-    'operations.transferDebit': 'Przelew na inne konto',
-    'operations.transferCredit': 'Przelew z innego konta',
+    'operations.transferDebit': 'Przelew wychodzący',
+    'operations.transferCredit': 'Przelew przychodzący',
     'operations.openingBalance': 'Saldo otwarcia',
   },
 })

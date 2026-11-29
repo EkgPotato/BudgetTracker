@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api, apiErrorMessage } from '@/api'
 import { localDateInputValue } from '@/date'
 import { t } from '@/i18n'
 import type { Account } from '@/types'
 import '@/locales/operationMessages'
 const emit = defineEmits<{ transferred: [] }>()
+const props = defineProps<{ budgetSpaceId?: string }>()
 
 const accounts = ref<Account[]>([])
 const done = ref('')
@@ -13,12 +14,16 @@ const error = ref('')
 const refreshWarning = ref('')
 const busy = ref(false)
 const form = ref({ sourceAccountId: '', destinationAccountId: '', amount: 0, occurredOn: localDateInputValue(), description: '' })
+const visibleAccounts = computed(() => accounts.value.filter(account => account.isActive !== false && (!props.budgetSpaceId || account.budgetSpaceId === props.budgetSpaceId)))
 
 async function load(): Promise<void> {
   accounts.value = await api.accounts()
-  form.value.sourceAccountId ||= accounts.value[0]?.id ?? ''
-  form.value.destinationAccountId ||= accounts.value.find(account => account.id !== form.value.sourceAccountId)?.id ?? ''
+  if (!visibleAccounts.value.some(account => account.id === form.value.sourceAccountId))
+    form.value.sourceAccountId = visibleAccounts.value[0]?.id ?? ''
+  if (!visibleAccounts.value.some(account => account.id === form.value.destinationAccountId && account.id !== form.value.sourceAccountId))
+    form.value.destinationAccountId = visibleAccounts.value.find(account => account.id !== form.value.sourceAccountId)?.id ?? ''
 }
+function swapAccounts(): void { [form.value.sourceAccountId, form.value.destinationAccountId] = [form.value.destinationAccountId, form.value.sourceAccountId] }
 
 async function save(): Promise<void> {
   if (busy.value) return
@@ -41,7 +46,10 @@ async function save(): Promise<void> {
   finally { busy.value = false }
 }
 
-onMounted(() => { void load().catch(caughtError => { error.value = apiErrorMessage(caughtError, t('finance.transfer.loadError')) }) })
+function refreshAccounts(): void { void load().catch(caughtError => { error.value = apiErrorMessage(caughtError, t('finance.transfer.loadError')) }) }
+watch(() => props.budgetSpaceId, refreshAccounts)
+onMounted(() => { window.addEventListener('grosik:accounts-changed', refreshAccounts); refreshAccounts() })
+onBeforeUnmount(() => { window.removeEventListener('grosik:accounts-changed', refreshAccounts) })
 </script>
 
 <template>
@@ -69,12 +77,12 @@ onMounted(() => { void load().catch(caughtError => { error.value = apiErrorMessa
         <div class="account-pair">
           <label>
             <span>{{ t('finance.transfer.fromAccount') }}</span>
-            <el-select v-model="form.sourceAccountId" filterable><el-option v-for="account in accounts" :key="account.id" :value="account.id" :label="account.name" /></el-select>
+            <el-select v-model="form.sourceAccountId" filterable><el-option v-for="account in visibleAccounts" :key="account.id" :value="account.id" :label="account.name" /></el-select>
           </label>
-          <span class="transfer-arrow" aria-hidden="true">→</span>
+          <el-tooltip :content="t('finance.transfer.swapHint')" placement="top"><el-button class="transfer-arrow" circle type="primary" plain :aria-label="t('finance.transfer.swapHint')" @click="swapAccounts">⇄</el-button></el-tooltip>
           <label>
             <span>{{ t('finance.transfer.toAccount') }}</span>
-            <el-select v-model="form.destinationAccountId" filterable><el-option v-for="account in accounts" :key="account.id" :value="account.id" :label="account.name" :disabled="account.id === form.sourceAccountId" /></el-select>
+            <el-select v-model="form.destinationAccountId" filterable><el-option v-for="account in visibleAccounts" :key="account.id" :value="account.id" :label="account.name" :disabled="account.id === form.sourceAccountId" /></el-select>
           </label>
         </div>
 

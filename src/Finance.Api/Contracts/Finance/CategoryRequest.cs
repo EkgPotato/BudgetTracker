@@ -7,4 +7,5 @@ public sealed record CategoryRequest(
     string? Name,
     TransactionKind AppliesTo,
     Guid? ParentCategoryId,
-    int SortOrder);
+    int SortOrder,
+    string? Description = null);

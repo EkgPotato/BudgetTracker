@@ -16,6 +16,7 @@
   <data name="TokenRequired" xml:space="preserve"><value>Token is required.</value></data>
   <data name="DisplayNameRequired" xml:space="preserve"><value>Enter a display name of up to 100 characters.</value></data>
   <data name="BudgetSpaceNameRequired" xml:space="preserve"><value>Enter a budget name of up to 100 characters.</value></data>
+  <data name="BudgetSpaceNameAlreadyExists" xml:space="preserve"><value>You already have a wallet with this name.</value></data>
   <data name="AccountNameRequired" xml:space="preserve"><value>Enter an account name of up to 100 characters.</value></data>
   <data name="OpeningBalanceNonNegative" xml:space="preserve"><value>Enter a non-negative opening balance with at most two decimal places.</value></data>
   <data name="NameRequired" xml:space="preserve"><value>Enter a name of up to 100 characters.</value></data>

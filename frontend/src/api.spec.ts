@@ -90,12 +90,13 @@ describe('session persistence', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{"items":[],"total":0,"offset":25,"limit":25}', { status: 200 })))
     const { api } = await import('./api')
 
-    await api.transactionPage({ offset: 25, limit: 25, kinds: ['expense', 'transferDebit'], accountIds: ['account-1'], from: '2026-01-01' })
+    await api.transactionPage({ offset: 25, limit: 25, budgetSpaceId: 'wallet-1', kinds: ['expense', 'transferDebit'], accountIds: ['account-1'], from: '2026-01-01' })
 
     const [url] = vi.mocked(fetch).mock.calls[0]
     const parsed = new URL(String(url), 'http://localhost')
     expect(parsed.pathname).toBe('/api/transactions/page')
     expect(parsed.searchParams.get('offset')).toBe('25')
+    expect(parsed.searchParams.get('budgetSpaceId')).toBe('wallet-1')
     expect(parsed.searchParams.getAll('kinds')).toEqual(['expense', 'transferDebit'])
     expect(parsed.searchParams.get('accountIds')).toBe('account-1')
     expect(parsed.searchParams.get('from')).toBe('2026-01-01')

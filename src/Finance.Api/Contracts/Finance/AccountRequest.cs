@@ -7,4 +7,5 @@ public sealed record AccountRequest(
     string? Name,
     AccountType Type,
     decimal? OpeningBalance,
-    DateOnly? OpeningBalanceDate);
+    DateOnly? OpeningBalanceDate,
+    string? Description = null);

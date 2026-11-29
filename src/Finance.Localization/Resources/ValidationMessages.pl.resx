@@ -16,6 +16,7 @@
   <data name="TokenRequired" xml:space="preserve"><value>Token jest wymagany.</value></data>
   <data name="DisplayNameRequired" xml:space="preserve"><value>Podaj nazwę wyświetlaną o długości do 100 znaków.</value></data>
   <data name="BudgetSpaceNameRequired" xml:space="preserve"><value>Podaj nazwę budżetu o długości do 100 znaków.</value></data>
+  <data name="BudgetSpaceNameAlreadyExists" xml:space="preserve"><value>Masz już portfel o takiej nazwie.</value></data>
   <data name="AccountNameRequired" xml:space="preserve"><value>Podaj nazwę konta o długości do 100 znaków.</value></data>
   <data name="OpeningBalanceNonNegative" xml:space="preserve"><value>Podaj nieujemne saldo otwarcia z maksymalnie dwoma miejscami po przecinku.</value></data>
   <data name="NameRequired" xml:space="preserve"><value>Podaj nazwę o długości do 100 znaków.</value></data>

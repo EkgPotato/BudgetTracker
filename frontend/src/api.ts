@@ -8,18 +8,19 @@ const userKey = 'grosik.user'
 
 export interface AuthUser { id: string; email: string; isAdmin: boolean; displayName?: string; onboardingCompleted?: boolean }
 export interface AuthResult { accessToken: string; user: AuthUser }
-export interface CreateAccountRequest { budgetSpaceId: string; name: string; type: AccountType; openingBalance: number; openingBalanceDate?: string }
-export interface CreateCategoryRequest { budgetSpaceId: string; name: string; appliesTo: TransactionKind; parentCategoryId: string | null; sortOrder: number }
+export interface CreateAccountRequest { budgetSpaceId: string; name: string; description?: string; type: AccountType; openingBalance: number; openingBalanceDate?: string }
+export interface CreateCategoryRequest { budgetSpaceId: string; name: string; description?: string; appliesTo: TransactionKind; parentCategoryId: string | null; sortOrder: number }
 export interface CreateTransactionRequest { accountId: string; categoryId: string; kind: TransactionKind; amount: number; occurredOn: string; description: string }
 export interface CreateTransferRequest { sourceAccountId: string; destinationAccountId: string; amount: number; occurredOn: string; description: string }
 export interface CompleteOnboardingRequest { displayName: string; budgetSpaceName: string; accountName: string; accountType: AccountType; openingBalance: number }
 export interface ChangeEmailRequest { newEmail: string; currentPassword: string }
 export interface ChangePasswordRequest { currentPassword: string; newPassword: string }
-export interface TransactionPageRequest { offset: number; limit: number; from?: string; to?: string; kinds?: OperationKind[]; accountIds?: string[]; categoryIds?: string[] }
+export interface TransactionPageRequest { offset: number; limit: number; budgetSpaceId?: string; from?: string; to?: string; kinds?: OperationKind[]; accountIds?: string[]; categoryIds?: string[] }
 export interface TransactionPage { items: Transaction[]; total: number; offset: number; limit: number }
 
 function transactionPageQuery(filters: TransactionPageRequest): string {
   const query = new URLSearchParams({ offset: String(filters.offset), limit: String(filters.limit) })
+  if (filters.budgetSpaceId) query.set('budgetSpaceId', filters.budgetSpaceId)
   if (filters.from) query.set('from', filters.from)
   if (filters.to) query.set('to', filters.to)
   for (const kind of filters.kinds ?? []) query.append('kinds', kind)
@@ -98,14 +99,21 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  dashboard: () => request<Dashboard>('/dashboard'), spaces: () => request<BudgetSpace[]>('/budget-spaces'), accounts: () => request<Account[]>('/accounts'), categories: () => request<Category[]>('/categories'), transactions: () => request<Transaction[]>('/transactions'),
+  dashboard: (budgetSpaceId?: string) => request<Dashboard>(`/dashboard${budgetSpaceId ? `?budgetSpaceId=${encodeURIComponent(budgetSpaceId)}` : ''}`), spaces: () => request<BudgetSpace[]>('/budget-spaces'), accounts: (budgetSpaceId?: string) => request<Account[]>(`/accounts${budgetSpaceId ? `?budgetSpaceId=${encodeURIComponent(budgetSpaceId)}` : ''}`), categories: (budgetSpaceId?: string) => request<Category[]>(`/categories${budgetSpaceId ? `?budgetSpaceId=${encodeURIComponent(budgetSpaceId)}` : ''}`), transactions: (budgetSpaceId?: string) => request<Transaction[]>(`/transactions${budgetSpaceId ? `?budgetSpaceId=${encodeURIComponent(budgetSpaceId)}` : ''}`),
   transactionPage: (filters: TransactionPageRequest) => request<TransactionPage>(`/transactions/page?${transactionPageQuery(filters)}`),
+  createSpace: (name: string) => request<BudgetSpace>('/budget-spaces', { method: 'POST', body: JSON.stringify({ name }) }),
   createAccount: (data: CreateAccountRequest) => request<Account>('/accounts', { method: 'POST', body: JSON.stringify(data) }),
+  updateAccount: (id: string, data: CreateAccountRequest) => request<Account>(`/accounts/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  archiveAccount: (id: string) => request<void>(`/accounts/${id}`, { method: 'DELETE' }),
   createCategory: (data: CreateCategoryRequest) => request<Category>('/categories', { method: 'POST', body: JSON.stringify(data) }),
+  updateCategory: (id: string, data: CreateCategoryRequest) => request<Category>(`/categories/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteCategory: (id: string) => request<void>(`/categories/${id}`, { method: 'DELETE' }),
   createTransaction: (data: CreateTransactionRequest) => request<Transaction>('/transactions', { method: 'POST', body: JSON.stringify(data) }),
+  updateTransaction: (id: string, data: CreateTransactionRequest) => request<Transaction>(`/transactions/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteTransaction: (id: string) => request<void>(`/transactions/${id}`, { method: 'DELETE' }),
   createTransfer: (data: CreateTransferRequest) => request<void>('/transfers', { method: 'POST', body: JSON.stringify(data) }),
-  report: (value: string) => { const [year, month] = value.split('-'); return request<MonthlyReport>(`/reports/monthly?year=${year}&month=${Number(month)}`) },
-  reportRange: (from: string, to: string) => request<DateRangeReport>(`/reports?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+  report: (value: string, budgetSpaceId?: string) => { const [year, month] = value.split('-'); return request<MonthlyReport>(`/reports/monthly?year=${year}&month=${Number(month)}${budgetSpaceId ? `&budgetSpaceId=${encodeURIComponent(budgetSpaceId)}` : ''}`) },
+  reportRange: (from: string, to: string, budgetSpaceId?: string) => request<DateRangeReport>(`/reports?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${budgetSpaceId ? `&budgetSpaceId=${encodeURIComponent(budgetSpaceId)}` : ''}`),
   login: (email: string, password: string) => request<AuthResult>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
   register: (email: string, password: string) => request<void>('/auth/register', { method: 'POST', body: JSON.stringify({ email, password }) }),
   confirmEmail: (userId: string, token: string) => request<void>('/auth/confirm-email', { method: 'POST', body: JSON.stringify({ userId, token }) }),

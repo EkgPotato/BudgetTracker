@@ -15,14 +15,15 @@ public sealed class FinanceRequestValidator
 
     public Dictionary<string, string[]> Validate(AccountRequest request)
     {
-        return !InputLimits.IsValidName(request.Name) || (request.OpeningBalance.HasValue && !InputLimits.IsValidAmount(request.OpeningBalance.Value)) || !Enum.IsDefined(request.Type)
+        return !InputLimits.IsValidName(request.Name) || (request.OpeningBalance.HasValue && !InputLimits.IsValidAmount(request.OpeningBalance.Value)) ||
+               request.Description?.Length > InputLimits.DescriptionLength || request.Type is not (AccountType.Bank or AccountType.Savings)
             ? new Dictionary<string, string[]> { ["account"] = [ValidationMessages.Get("AccountInvalid")] }
             : new Dictionary<string, string[]>();
     }
 
     public Dictionary<string, string[]> Validate(CategoryRequest request)
     {
-        return !InputLimits.IsValidName(request.Name) ||
+        return !InputLimits.IsValidName(request.Name) || request.Description?.Length > InputLimits.DescriptionLength ||
                request.AppliesTo is not (TransactionKind.Income or TransactionKind.Expense)
             ? new Dictionary<string, string[]> { ["category"] = [ValidationMessages.Get("CategoryInvalid")] }
             : new Dictionary<string, string[]>();

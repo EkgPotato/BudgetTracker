@@ -17,16 +17,30 @@ const router = useRouter()
 const route = useRoute()
 const heading = computed(() => t(register.value ? 'auth.registerHeading' : 'auth.loginHeading'))
 const reasonMessage = computed(() => {
-  const keys: Record<string, string> = { expired: 'auth.sessionExpired', passwordChanged: 'auth.passwordChangedSignIn', emailChanged: 'auth.emailChangedSignIn' }
+  const keys: Record<string, string> = {
+    expired: 'auth.sessionExpired',
+    passwordChanged: 'auth.passwordChangedSignIn',
+    emailVerificationSent: 'auth.emailVerificationSent',
+  }
   const reason = typeof route.query.reason === 'string' ? route.query.reason : ''
   return keys[reason] ? t(keys[reason]) : ''
 })
 
 onMounted(async () => {
-  const userId = String(route.query.confirmUserId ?? '')
-  const token = String(route.query.confirmToken ?? '')
+  const userId = typeof route.query.confirmUserId === 'string' ? route.query.confirmUserId : ''
+  const token = typeof route.query.confirmToken === 'string' ? route.query.confirmToken : ''
   if (!userId || !token) return
-  try { await api.confirmEmail(userId, token); message.value = t('auth.confirmed') } catch (caughtError: unknown) { error.value = apiErrorMessage(caughtError, t('auth.confirmFailed')) }
+  register.value = false
+  try {
+    await api.confirmEmail(userId, token)
+    message.value = t('auth.confirmed')
+  } catch (caughtError: unknown) {
+    error.value = apiErrorMessage(caughtError, t('auth.confirmFailed'))
+  } finally {
+    // A confirmation token is single-use. Remove it from the address bar so a
+    // browser refresh cannot accidentally submit an already-used token again.
+    await router.replace({ path: '/auth' })
+  }
 })
 
 function switchMode(value: boolean): void { register.value = value; error.value = ''; message.value = '' }

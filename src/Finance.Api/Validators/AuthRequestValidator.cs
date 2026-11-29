@@ -1,4 +1,5 @@
 using Finance.Api.Contracts.Auth;
+using Finance.Domain.Enums;
 using Finance.Localization;
 
 namespace Finance.Api.Validators;
@@ -75,6 +76,8 @@ public sealed class AuthRequestValidator
             errors["accountName"] = [ValidationMessages.Get("AccountNameRequired")];
         if (!InputLimits.IsValidAmount(request.OpeningBalance))
             errors["openingBalance"] = [ValidationMessages.Get("OpeningBalanceNonNegative")];
+        if (request.AccountType is not (AccountType.Bank or AccountType.Savings))
+            errors["accountType"] = [ValidationMessages.Get("OperationFailed")];
         return errors;
     }
 

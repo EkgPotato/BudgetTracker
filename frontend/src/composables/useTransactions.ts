@@ -2,6 +2,7 @@ import { computed, ref, type ComputedRef, type Ref } from 'vue'
 import { api } from '@/api'
 import { dateRangeForPreset, type DateRangePreset } from '@/dateRange'
 import { t } from '@/i18n'
+import { useBudgetSpace } from '@/budgetSpace'
 import { toCents } from '@/money'
 import type { Account, Category, Transaction, OperationKind } from '@/types'
 
@@ -42,6 +43,7 @@ interface UseTransactionsReturn {
 const emptyFilters = (): TransactionFilters => ({ kinds: [], accountIds: [], categoryIds: [], from: '', to: '' })
 
 export function useTransactions(): UseTransactionsReturn {
+  const { activeId } = useBudgetSpace()
   const items = ref<Transaction[]>([])
   const accounts = ref<Account[]>([])
   const categories = ref<Category[]>([])
@@ -94,14 +96,14 @@ export function useTransactions(): UseTransactionsReturn {
   const maxCategoryCents = computed(() => Math.max(...categoryBreakdown.value.map(item => item.cents), 1))
 
   async function load(): Promise<void> {
-    ;[accounts.value, categories.value] = await Promise.all([api.accounts(), api.categories()])
+    ;[accounts.value, categories.value] = await Promise.all([api.accounts(activeId.value), api.categories(activeId.value)])
     await loadPage()
   }
 
   async function loadPage(): Promise<void> {
     const version = ++requestVersion
     const result = await api.transactionPage({
-      offset: (page.value - 1) * pageSize, limit: pageSize,
+      offset: (page.value - 1) * pageSize, limit: pageSize, budgetSpaceId: activeId.value,
       from: filters.value.from, to: filters.value.to,
       kinds: filters.value.kinds, accountIds: filters.value.accountIds,
       categoryIds: [...selectedCategories.value],

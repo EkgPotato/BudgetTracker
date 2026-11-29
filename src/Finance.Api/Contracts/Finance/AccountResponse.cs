@@ -10,4 +10,5 @@ public sealed record AccountResponse(
     bool IsActive,
     Guid BudgetSpaceId,
     string BudgetSpaceName,
-    decimal Balance);
+    decimal Balance,
+    string? Description = null);

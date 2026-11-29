@@ -9,4 +9,5 @@ public sealed record CategoryResponse(
     string Name,
     TransactionKind AppliesTo,
     int SortOrder,
-    bool IsActive);
+    bool IsActive,
+    string? Description = null);
