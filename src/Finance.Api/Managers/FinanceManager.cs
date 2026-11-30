@@ -11,15 +11,22 @@ public sealed class FinanceManager(IFinanceDataService dataService) : IFinanceMa
     public async Task<IReadOnlyList<BudgetSpaceResponse>> GetSpacesAsync(string ownerId, CancellationToken token)
     {
         return (await dataService.GetSpacesAsync(ownerId, token))
-            .Select(x => new BudgetSpaceResponse(x.Id, x.Name, x.IsActive)).ToList();
+            .Select(x => new BudgetSpaceResponse(x.Id, x.Name, x.IsActive,
+                x.Members.Single(member => member.UserId == ownerId).Role, x.Members.Count > 1)).ToList();
     }
+
+    public Task<bool> CanAccessSpaceAsync(string userId, Guid budgetSpaceId, CancellationToken token)
+        => dataService.CanAccessSpaceAsync(userId, budgetSpaceId, token);
 
     public async Task<BudgetSpaceResponse> CreateSpaceAsync(string ownerId, BudgetSpaceRequest request,
         CancellationToken token)
     {
         var x = await dataService.CreateSpaceAsync(ownerId, request, token);
-        return new BudgetSpaceResponse(x.Id, x.Name, x.IsActive);
+        return new BudgetSpaceResponse(x.Id, x.Name, x.IsActive, BudgetSpaceRole.Owner, false);
     }
+
+    public Task<IReadOnlyList<TransferAccountResponse>> GetTransferAccountsAsync(string userId, CancellationToken token)
+        => dataService.GetTransferAccountsAsync(userId, token);
 
     public async Task<IReadOnlyList<AccountResponse>> GetAccountsAsync(string ownerId, Guid? budgetSpaceId, CancellationToken token)
     {
@@ -73,13 +80,11 @@ public sealed class FinanceManager(IFinanceDataService dataService) : IFinanceMa
         return x is null ? null : ToCategory(x);
     }
 
-    public Task<bool> DeleteCategoryAsync(string ownerId, Guid categoryId, CancellationToken token)
+    public Task<CategoryDeleteResult> DeleteCategoryAsync(string ownerId, Guid categoryId, CancellationToken token)
         => dataService.DeleteCategoryAsync(ownerId, categoryId, token);
 
-    public async Task<IReadOnlyList<TransactionResponse>> GetTransactionsAsync(string ownerId, Guid? budgetSpaceId, CancellationToken token)
-    {
-        return (await dataService.GetTransactionsAsync(ownerId, budgetSpaceId, token)).Select(ToTransaction).ToList();
-    }
+    public Task<IReadOnlyList<TransactionResponse>> GetTransactionsAsync(string ownerId, Guid? budgetSpaceId, CancellationToken token)
+        => dataService.GetTransactionResponsesAsync(ownerId, budgetSpaceId, null, token);
 
     public Task<IReadOnlyList<TransactionResponse>> GetTransactionsAsync(string ownerId, CancellationToken token)
         => GetTransactionsAsync(ownerId, null, token);
@@ -93,18 +98,18 @@ public sealed class FinanceManager(IFinanceDataService dataService) : IFinanceMa
         var x = await dataService.CreateTransactionAsync(ownerId, request, token);
         return x is null
             ? null
-            : ToTransaction(x);
+            : TransactionResponse.FromTransaction(x);
     }
 
     public async Task<TransactionResponse?> UpdateTransactionAsync(string ownerId, Guid transactionId,
         TransactionRequest request, CancellationToken token)
     {
         var x = await dataService.UpdateTransactionAsync(ownerId, transactionId, request, token);
-        return x is null ? null : ToTransaction(x);
+        return x is null ? null : TransactionResponse.FromTransaction(x);
     }
 
-    public Task<bool> DeleteTransactionAsync(string ownerId, Guid transactionId, CancellationToken token)
-        => dataService.DeleteTransactionAsync(ownerId, transactionId, token);
+    public Task<bool> DeleteTransactionAsync(string ownerId, Guid transactionId, Guid version, CancellationToken token)
+        => dataService.DeleteTransactionAsync(ownerId, transactionId, version, token);
 
     public async Task<TransferResponse?> CreateTransferAsync(string ownerId, TransferRequest request,
         CancellationToken token)
@@ -123,7 +128,7 @@ public sealed class FinanceManager(IFinanceDataService dataService) : IFinanceMa
         var startOfMonth = new DateOnly(today.Year, today.Month, 1);
         var endOfMonth = startOfMonth.AddMonths(1).AddDays(-1);
         var currentMonth = await dataService.GetReportCategoriesAsync(ownerId, startOfMonth, endOfMonth, budgetSpaceId, token);
-        var recentTransactions = (await dataService.GetTransactionsAsync(ownerId, null, null, 8, budgetSpaceId, token)).Select(ToTransaction).ToList();
+        var recentTransactions = await dataService.GetTransactionResponsesAsync(ownerId, budgetSpaceId, 8, token);
         return new DashboardResponse(
             accounts.Sum(account => account.Balance),
             currentMonth.Where(item => item.Kind == TransactionKind.Income).Sum(item => item.Total),
@@ -164,13 +169,6 @@ public sealed class FinanceManager(IFinanceDataService dataService) : IFinanceMa
 
     private static CategoryResponse ToCategory(Category x) => new(x.Id, x.BudgetSpaceId, x.ParentCategoryId, x.Name,
         x.AppliesTo, x.SortOrder, x.IsActive, x.Description);
-
-    private static TransactionResponse ToTransaction(FinancialTransaction x)
-    {
-        return new TransactionResponse(x.Id, x.Kind, x.Amount, x.OccurredOn, x.Description, x.AccountId,
-            x.Account?.Name ?? string.Empty,
-            x.CategoryId, x.Category?.Name, x.Category?.ParentCategory?.Name);
-    }
 
     private async Task<ReportSummary> BuildReportAsync(
         string ownerId,

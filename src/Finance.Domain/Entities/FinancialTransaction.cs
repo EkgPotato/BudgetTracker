@@ -16,4 +16,5 @@ public sealed class FinancialTransaction
     public DateOnly OccurredOn { get; set; }
     public string? Description { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public Guid Version { get; set; } = Guid.NewGuid();
 }

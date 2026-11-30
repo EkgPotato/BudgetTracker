@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
-import { ChevronLeft, CreditCard, FolderTree, House, LogOut, Plus, ReceiptText, WalletCards } from '@lucide/vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ChevronLeft, CreditCard, FolderTree, House, LogOut, Plus, ReceiptText, Users, WalletCards } from '@lucide/vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api, apiErrorMessage, session } from '@/api'
+import { api, apiErrorMessage, onWalletAccessLost, session } from '@/api'
 import AppDialog from '@/components/AppDialog.vue'
 import LanguageSelector from '@/components/LanguageSelector.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
+import WalletSharingDialog from '@/components/WalletSharingDialog.vue'
 import { locale, t } from '@/i18n'
 import en from 'element-plus/es/locale/lang/en'
 import pl from 'element-plus/es/locale/lang/pl'
 import { useBudgetSpace } from '@/budgetSpace'
+import { syncWalletInvitation } from '@/walletInvitation'
 
 const route = useRoute()
 const router = useRouter()
@@ -18,10 +20,13 @@ const isPublic = computed(() => Boolean(route.meta.public))
 const user = computed(() => session.user)
 const collapsed = ref(localStorage.getItem('grosik.sidebar-collapsed') === 'true')
 const walletDialog = ref(false)
+const sharingDialog = ref(false)
 const walletName = ref('')
 const walletBusy = ref(false)
 const walletError = ref('')
-const { spaces, activeId, active, setSpaces, select } = useBudgetSpace()
+const spacesError = ref('')
+const { spaces, activeId, active, loaded, select, refresh, remember, forget, reset } = useBudgetSpace()
+const walletPage = computed(() => Boolean(route.meta.wallet))
 function toggleSidebar(): void {
   collapsed.value = !collapsed.value
   localStorage.setItem('grosik.sidebar-collapsed', String(collapsed.value))
@@ -35,16 +40,46 @@ const links = [
 
 function logout(): void { session.clear(); router.push('/auth') }
 
-async function loadSpaces(): Promise<void> { setSpaces(await api.spaces()) }
+async function loadSpaces(): Promise<void> {
+  if (!session.token) return
+  try { await refresh(); spacesError.value = '' }
+  catch (caught: unknown) { spacesError.value = apiErrorMessage(caught, t('sharing.walletLoadFailed')) }
+}
+function walletLabel(name: string, isShared: boolean): string {
+  return isShared ? t('sharing.markedWallet', { wallet: name }) : name
+}
 async function createWallet(): Promise<void> {
   if (!walletName.value.trim() || walletBusy.value) return
+  const token = session.token
   walletBusy.value = true; walletError.value = ''
-  try { const space = await api.createSpace(walletName.value.trim()); await loadSpaces(); select(space.id); walletName.value = ''; walletDialog.value = false }
+  try {
+    const space = await api.createSpace(walletName.value.trim())
+    if (session.token !== token) return
+    remember(space)
+    walletName.value = ''
+    walletDialog.value = false
+  }
   catch (caught: unknown) { walletError.value = apiErrorMessage(caught, t('auth.operationFailed')) }
   finally { walletBusy.value = false }
 }
 
+const removeWalletAccessListener = onWalletAccessLost(id => {
+  forget(id)
+  void loadSpaces()
+})
+
+function refreshOnFocus(): void { if (!isPublic.value) void loadSpaces() }
+function syncStorage(event: StorageEvent): void {
+  if (event.storageArea !== localStorage) return
+  const wasSignedIn = Boolean(session.user)
+  session.syncStorage(event)
+  syncWalletInvitation(event)
+  if (wasSignedIn && !session.user && !isPublic.value) void router.replace('/auth')
+}
+
 onMounted(async () => {
+  window.addEventListener('focus', refreshOnFocus)
+  window.addEventListener('storage', syncStorage)
   const token = session.token
   if (!token) return
 
@@ -52,12 +87,23 @@ onMounted(async () => {
     const user = await api.me()
     if (session.token === token) session.updateUser(user)
   } catch { /* Keep the current session if the server cannot be reached. */ }
-  try { await loadSpaces() } catch { /* Views display their own loading errors. */ }
+  void loadSpaces()
 })
 
-watch(() => route.fullPath, () => {
-  if (session.token && !spaces.value.length) void loadSpaces().catch(() => undefined)
+onBeforeUnmount(() => {
+  removeWalletAccessListener()
+  window.removeEventListener('focus', refreshOnFocus)
+  window.removeEventListener('storage', syncStorage)
 })
+watch(() => route.path, () => { if (!isPublic.value) void loadSpaces() })
+watch(() => user.value?.id, (id, previous) => {
+  if (!previous || id === previous) return
+  reset()
+  walletDialog.value = false
+  sharingDialog.value = false
+  if (id && !isPublic.value) void loadSpaces()
+})
+watch(activeId, () => { sharingDialog.value = false })
 </script>
 
 <template>
@@ -69,14 +115,15 @@ watch(() => route.fullPath, () => {
         <span class="brand-mark">G</span><span class="brand-name">Grosik</span>
       </RouterLink>
       <button class="sidebar-toggle" type="button" :aria-label="t(collapsed ? 'nav.expand' : 'nav.collapse')" :title="t(collapsed ? 'nav.expand' : 'nav.collapse')" aria-controls="main-sidebar" :aria-expanded="!collapsed" @click="toggleSidebar"><ChevronLeft :size="16" aria-hidden="true" /></button>
-      <section v-if="active" class="sidebar-wallet" :aria-label="t('finance.accounts.budgetSpace')">
+      <section class="sidebar-wallet" :aria-label="t('finance.accounts.budgetSpace')">
         <div class="sidebar-wallet-controls">
-          <el-select class="wallet-select" :model-value="activeId" :aria-label="t('finance.accounts.budgetSpace')" @update:model-value="select">
+          <el-select v-if="active" class="wallet-select" :model-value="activeId" :aria-label="t('finance.accounts.budgetSpace')" @update:model-value="select">
             <template #prefix><WalletCards :size="17" /></template>
-            <el-option v-for="space in spaces" :key="space.id" :label="space.name" :value="space.id" />
+            <el-option v-for="space in spaces" :key="space.id" :label="walletLabel(space.name, space.isShared)" :value="space.id" />
           </el-select>
-          <el-tooltip :content="t('finance.wallet.add')" placement="right"><button class="wallet-add" type="button" :aria-label="t('finance.wallet.add')" @click="walletDialog=true"><Plus :size="17" /></button></el-tooltip>
+          <button class="wallet-add" type="button" :aria-label="t('finance.wallet.add')" :title="t('finance.wallet.add')" @click="walletDialog = true"><Plus :size="17" /></button>
         </div>
+        <button v-if="active" class="sidebar-sharing" type="button" @click="sharingDialog = true"><Users :size="15" aria-hidden="true" />{{ t('sharing.title') }}</button>
       </section>
       <p class="nav-label">{{ t('nav.finance') }}</p>
       <nav class="main-nav" :aria-label="t('app.mainNavigation')">
@@ -93,11 +140,26 @@ watch(() => route.fullPath, () => {
     <main>
       <header class="app-header">
         <h1>{{ title }}</h1>
-        <div class="header-actions"><ThemeToggle /><LanguageSelector /><RouterLink class="button primary add-transaction-button" :to="{ path: '/transakcje', query: { add: '1' } }"><Plus :size="17" /><span>{{ t('app.addExpense') }}</span></RouterLink></div>
+        <div class="header-actions"><ThemeToggle /><LanguageSelector /><RouterLink v-if="active" class="button primary add-transaction-button" :to="{ path: '/transakcje', query: { add: '1' } }"><Plus :size="17" /><span>{{ t('app.addExpense') }}</span></RouterLink></div>
       </header>
-      <RouterView />
+      <div class="compact-wallet" :aria-label="t('finance.accounts.budgetSpace')">
+        <el-select v-if="active" class="compact-wallet-select" :model-value="activeId" :aria-label="t('finance.accounts.budgetSpace')" @update:model-value="select">
+          <el-option v-for="space in spaces" :key="space.id" :label="walletLabel(space.name, space.isShared)" :value="space.id" />
+        </el-select>
+        <el-button :aria-label="t('finance.wallet.add')" :title="t('finance.wallet.add')" @click="walletDialog = true"><Plus :size="17" aria-hidden="true" /></el-button>
+        <el-button v-if="active" :aria-label="t('sharing.title')" :title="t('sharing.title')" @click="sharingDialog = true"><Users :size="17" aria-hidden="true" /></el-button>
+      </div>
+      <template v-if="walletPage && !active">
+        <p v-if="spacesError" class="notice" role="alert">{{ spacesError }} <el-button @click="loadSpaces">{{ t('operations.retry') }}</el-button></p>
+        <p v-else-if="!loaded" class="muted" role="status">{{ t('sharing.loading') }}</p>
+        <div v-else class="panel"><p>{{ t('sharing.noWallets') }}</p><el-button type="primary" @click="walletDialog = true">{{ t('finance.wallet.add') }}</el-button></div>
+      </template>
+      <RouterView v-else v-slot="{ Component }">
+        <component :is="Component" :key="walletPage ? activeId : route.path" />
+      </RouterView>
     </main>
   </div>
+  <WalletSharingDialog v-if="active && !isPublic" :key="activeId" v-model="sharingDialog" :wallet="active" />
   <AppDialog
     v-model="walletDialog"
     :title="t('finance.wallet.title')"
@@ -122,5 +184,8 @@ watch(() => route.fullPath, () => {
   </el-config-provider>
 </template>
 <style scoped>
+.sidebar-sharing{display:flex;align-items:center;gap:8px;margin-top:8px;padding:5px 2px;border:0;background:transparent;color:#d7e4fc;font:inherit;font-size:12px;cursor:pointer}.sidebar-sharing:hover{color:#fff}.sidebar-sharing:focus-visible{outline:2px solid #a9c2e8;outline-offset:2px}
+.compact-wallet{display:none}.sidebar-collapsed .compact-wallet{display:flex}.compact-wallet-select{flex:1;max-width:260px;min-width:0}.compact-wallet{align-items:center;gap:8px;margin-bottom:18px}.compact-wallet .el-button+.el-button{margin-left:0}
+@media(max-width:800px){.app-shell .compact-wallet{display:flex}.app-shell .sidebar-wallet{display:none}}
 .sidebar{z-index:5;transition:width .25s ease,padding .25s ease}.app-shell main{transition:margin-left .25s ease}.sidebar-toggle{position:absolute;top:31px;right:-14px;display:grid;place-items:center;width:28px;height:28px;padding:0;border:1px solid #8296b5;border-radius:50%;background:#244a87;color:#fff;box-shadow:0 2px 8px #071a3e40;cursor:pointer;z-index:1;transition:background-color .2s ease,box-shadow .2s ease}.sidebar-toggle:hover{background:#3664aa;box-shadow:0 3px 12px #071a3e66}.sidebar-toggle:focus-visible{outline:3px solid #ffc941;outline-offset:3px}.sidebar-toggle svg{transition:transform .25s ease}.sidebar-collapsed .sidebar-toggle svg{transform:rotate(180deg)}.avatar{text-decoration:none}.sidebar-wallet{margin:-8px 1px 20px;padding:4px 2px}.sidebar-wallet-controls{display:flex;align-items:center;gap:8px}.wallet-select{flex:1;min-width:0}.wallet-select :deep(.el-select__wrapper){min-height:42px;border:1px solid #365886;border-radius:11px;background:linear-gradient(135deg,#203d6c,#19345e);box-shadow:none!important}.wallet-select :deep(.el-select__selected-item),.wallet-select :deep(.el-select__caret){color:#fff}.wallet-select :deep(.el-select__prefix){color:#bed1ef}.wallet-select :deep(.el-select__wrapper:hover),.wallet-select :deep(.el-select__wrapper.is-focused){border-color:#7699cb;background:#244573;box-shadow:0 0 0 3px #89aef329!important}.wallet-add{display:grid;flex:0 0 38px;place-items:center;width:38px;height:38px;padding:0;border:1px solid #4d6e9b;border-radius:10px;background:#254a7d;color:#e6efff;cursor:pointer;transition:transform .18s ease,background .18s ease,border-color .18s ease}.wallet-add:hover{border-color:#7597c7;background:#32609e;transform:translateY(-1px)}.wallet-add:focus-visible{outline:2px solid #a9c2e8;outline-offset:2px}.sidebar-collapsed .sidebar{width:68px;padding:19px 8px 14px}.sidebar-collapsed .brand{padding:2px 7px 31px}.brand-name,.nav-label,.main-nav a span,.account-details,.logout-button span,.sidebar-wallet{white-space:nowrap;overflow:hidden;transition:opacity .15s ease}.sidebar-collapsed .brand-name,.sidebar-collapsed .nav-label,.sidebar-collapsed .main-nav a span,.sidebar-collapsed .account-details,.sidebar-collapsed .logout-button span,.sidebar-collapsed .sidebar-wallet{opacity:0;visibility:hidden;width:0;height:0;margin:0;padding:0;border:0}.sidebar-collapsed .main-nav a{justify-content:center;padding:11px;gap:0}.sidebar-collapsed .main-nav a svg{flex-shrink:0}.sidebar-collapsed .sidebar-account{display:block;padding:15px 7px 0;text-align:center}.sidebar-collapsed .avatar{margin:auto}.sidebar-collapsed .logout-button{width:36px;min-height:36px;margin-top:12px;gap:0}.sidebar-collapsed main{margin-left:68px}@media(max-width:800px){.sidebar-toggle{display:none}}@media(prefers-reduced-motion:reduce){.sidebar,.app-shell main,.sidebar-toggle,.sidebar-toggle svg,.brand-name,.nav-label,.main-nav a span,.account-details,.logout-button span,.sidebar-wallet{transition:none}}
 </style>

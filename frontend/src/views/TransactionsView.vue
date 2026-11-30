@@ -6,7 +6,7 @@ import ActionConfirmationDialog from '@/components/ActionConfirmationDialog.vue'
 import AppDialog from '@/components/AppDialog.vue'
 import RowActions from '@/components/RowActions.vue'
 import TransactionFilters from '@/components/transactions/TransactionFilters.vue'
-import { api, apiErrorMessage } from '@/api'
+import { ApiError, api, apiErrorMessage } from '@/api'
 import { useActionConfirmation } from '@/composables/useActionConfirmation'
 import { useTransactions } from '@/composables/useTransactions'
 import { localDateInputValue } from '@/date'
@@ -84,19 +84,15 @@ watch(filters, () => {
   else void refreshResults()
 }, { deep: true, flush: 'post' })
 watch(page, () => { if (initialized) void refreshResults() })
-watch(activeId, () => {
-  form.value.accountId = ''
-  form.value.categoryId = ''
-  filters.value.accountIds = []
-  filters.value.categoryIds = []
-  page.value = 1
-  void refreshPage()
-})
-
 function openModal(): void {
   error.value = ''
   saved.value = ''
   editing.value = null
+  form.value = {
+    accountId: activeAccounts.value[0]?.id ?? '',
+    categoryId: activeCategories.value.find(category => category.appliesTo === 'expense')?.id ?? '',
+    kind: 'expense', amount: 0, occurredOn: localDateInputValue(), description: '',
+  }
   isModalOpen.value = true
 }
 
@@ -112,6 +108,14 @@ function closeModal(): void {
   if (!busy.value) isModalOpen.value = false
 }
 
+async function refreshAfterConflict(): Promise<void> {
+  isModalOpen.value = false
+  editing.value = null
+  pageMessage.value = ''
+  await refreshPage()
+  pageError.value = t(pageError.value ? 'sharing.transactionConflictRefreshFailed' : 'sharing.transactionConflict')
+}
+
 async function save(): Promise<void> {
   if (busy.value) return
   error.value = ''
@@ -121,10 +125,15 @@ async function save(): Promise<void> {
 
   busy.value = true
   try {
-    if (editing.value) await api.updateTransaction(editing.value.id, form.value)
+    if (editing.value) await api.updateTransaction(editing.value.id, { ...form.value, version: editing.value.version })
     else await api.createTransaction(form.value)
   } catch (caughtError: unknown) {
-    error.value = apiErrorMessage(caughtError, t('finance.transactions.saveError'))
+    if (caughtError instanceof ApiError && editing.value && (caughtError.status === 409 || caughtError.status === 404))
+      await refreshAfterConflict()
+    else {
+      error.value = apiErrorMessage(caughtError, t('finance.transactions.saveError'))
+      if (caughtError instanceof ApiError && caughtError.status === 404) void refreshPage()
+    }
     busy.value = false
     return
   }
@@ -147,8 +156,11 @@ function remove(row: Transaction): void {
     async run() {
       loading.value = true
       pageError.value = ''
-      try { await api.deleteTransaction(row.id); pageMessage.value = t('finance.transactions.deleted'); await refreshPage() }
-      catch (caught: unknown) { pageError.value = apiErrorMessage(caught, t('finance.transactions.saveError')) }
+      try { await api.deleteTransaction(row.id, row.version); pageMessage.value = t('finance.transactions.deleted'); await refreshPage() }
+      catch (caught: unknown) {
+        if (caught instanceof ApiError && (caught.status === 409 || caught.status === 404)) await refreshAfterConflict()
+        else pageError.value = apiErrorMessage(caught, t('finance.transactions.saveError'))
+      }
       finally { loading.value = false }
     },
   })

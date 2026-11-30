@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, apiErrorMessage, session } from '@/api'
 import LanguageSelector from '@/components/LanguageSelector.vue'
 import { t } from '@/i18n'
+import { authReturnPath, walletInvitation } from '@/walletInvitation'
 
 const register = ref(false)
 const email = ref('')
@@ -15,6 +16,7 @@ const error = ref('')
 const busy = ref(false)
 const router = useRouter()
 const route = useRoute()
+const hasInvitation = computed(() => route.query.redirect === '/zaproszenie' || Boolean(walletInvitation()))
 const heading = computed(() => t(register.value ? 'auth.registerHeading' : 'auth.loginHeading'))
 const reasonMessage = computed(() => {
   const keys: Record<string, string> = {
@@ -39,7 +41,7 @@ onMounted(async () => {
   } finally {
     // A confirmation token is single-use. Remove it from the address bar so a
     // browser refresh cannot accidentally submit an already-used token again.
-    await router.replace({ path: '/auth' })
+    await router.replace({ path: '/auth', query: typeof route.query.redirect === 'string' ? { redirect: route.query.redirect } : {} })
   }
 })
 
@@ -53,13 +55,13 @@ async function submit(): Promise<void> {
   busy.value = true
   try {
     if (register.value) { await api.register(email.value, password.value); message.value = t('auth.registrationSent') }
-    else { const result = await api.login(email.value, password.value); session.save(result); await router.push(String(route.query.redirect ?? '/')) }
+    else { const result = await api.login(email.value, password.value); session.save(result); await router.push(authReturnPath(route.query.redirect)) }
   } catch (caughtError: unknown) {
     error.value = caughtError instanceof ApiError && caughtError.status === 403 ? t('auth.emailUnconfirmed') : apiErrorMessage(caughtError, t('auth.operationFailed'))
   } finally { busy.value = false }
 }
 </script>
 
-<template><div class="auth-shell"><section class="auth-card"><div class="auth-language"><LanguageSelector /></div><img src="/grosik-logo.png" alt="Grosik" style="display:block;width:190px;height:auto;margin:0 auto 28px;border-radius:8px"><div class="auth-tabs"><el-button :type="!register ? 'primary' : 'default'" @click="switchMode(false)">{{ t('auth.signIn') }}</el-button><el-button :type="register ? 'primary' : 'default'" @click="switchMode(true)">{{ t('auth.register') }}</el-button></div><Transition name="form" mode="out-in"><div :key="register ? 'register' : 'login'"><h1>{{heading}}</h1><p class="muted">{{ t(register ? 'auth.registerDescription' : 'auth.loginDescription') }}</p><p v-if="reasonMessage && !register" class="notice" role="status">{{ reasonMessage }}</p><form @submit.prevent="submit"><label>{{ t('auth.email') }}<el-input v-model.trim="email" type="email" required :placeholder="t('auth.emailPlaceholder')" /></label><label v-if="register">{{ t('auth.confirmEmail') }}<el-input v-model.trim="confirmEmail" type="email" required :placeholder="t('auth.emailPlaceholder')" /></label><label>{{ t('auth.password') }}<el-input v-model="password" type="password" minlength="8" required :placeholder="t('auth.passwordPlaceholder')" show-password /></label><label v-if="register">{{ t('auth.confirmPassword') }}<el-input v-model="confirm" type="password" required show-password /></label><p v-if="error" class="notice" role="alert">{{error}}</p><p v-if="message" class="success" role="status">{{message}}</p><el-button type="primary" native-type="submit" :loading="busy">{{ busy ? t('auth.pleaseWait') : t(register ? 'auth.register' : 'auth.signIn') }}</el-button></form></div></Transition></section></div></template>
+<template><div class="auth-shell"><section class="auth-card"><div class="auth-language"><LanguageSelector /></div><img src="/grosik-logo.png" alt="Grosik" style="display:block;width:190px;height:auto;margin:0 auto 28px;border-radius:8px"><div class="auth-tabs"><el-button :type="!register ? 'primary' : 'default'" @click="switchMode(false)">{{ t('auth.signIn') }}</el-button><el-button :type="register ? 'primary' : 'default'" @click="switchMode(true)">{{ t('auth.register') }}</el-button></div><Transition name="form" mode="out-in"><div :key="register ? 'register' : 'login'"><h1>{{heading}}</h1><p class="muted">{{ t(register ? 'auth.registerDescription' : 'auth.loginDescription') }}</p><p v-if="hasInvitation" class="muted">{{ t('sharing.signInPrompt') }}</p><p v-if="reasonMessage && !register" class="notice" role="status">{{ reasonMessage }}</p><form @submit.prevent="submit"><label>{{ t('auth.email') }}<el-input v-model.trim="email" type="email" required :placeholder="t('auth.emailPlaceholder')" /></label><label v-if="register">{{ t('auth.confirmEmail') }}<el-input v-model.trim="confirmEmail" type="email" required :placeholder="t('auth.emailPlaceholder')" /></label><label>{{ t('auth.password') }}<el-input v-model="password" type="password" minlength="8" required :placeholder="t('auth.passwordPlaceholder')" show-password /></label><label v-if="register">{{ t('auth.confirmPassword') }}<el-input v-model="confirm" type="password" required show-password /></label><p v-if="error" class="notice" role="alert">{{error}}</p><p v-if="message" class="success" role="status">{{message}}</p><el-button type="primary" native-type="submit" :loading="busy">{{ busy ? t('auth.pleaseWait') : t(register ? 'auth.register' : 'auth.signIn') }}</el-button></form></div></Transition></section></div></template>
 
 <style scoped>.auth-shell{min-height:100vh;display:grid;place-items:center;background:radial-gradient(circle at 20% 20%,#1976e9,#052563 68%);padding:24px}.auth-card{position:relative;width:min(100%,420px);background:#fff;padding:32px;border-radius:10px;box-shadow:0 24px 60px #00143880}.auth-language{display:flex;justify-content:flex-end;margin-bottom:18px}.auth-tabs{display:flex;gap:8px;margin-bottom:24px}.auth-tabs .el-button{flex:1;margin:0}.auth-card h1{font-size:27px;margin-bottom:8px}.auth-card label{display:grid;gap:6px;font-size:12px;font-weight:700;color:#43536f}.auth-card form{display:grid;gap:14px;margin-top:22px}.auth-card form>.el-button{justify-self:start}.notice{margin:0}.success{margin:0;color:#087b58;font-size:13px}.form-enter-active,.form-leave-active{transition:opacity .22s ease,transform .2s}.form-enter-from{opacity:0;transform:translateX(14px)}.form-leave-to{opacity:0;transform:translateX(-14px)}</style>

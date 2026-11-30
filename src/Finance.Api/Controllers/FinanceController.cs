@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Finance.Api.Contracts.Finance;
 using Finance.Api.Managers;
+using Finance.Api.Services;
 using Finance.Api.Validators;
 using Finance.Localization;
 using Microsoft.AspNetCore.Authorization;
@@ -18,7 +19,7 @@ public sealed class FinanceController(IFinanceManager manager, FinanceRequestVal
     [HttpGet("budget-spaces")]
     public Task<IActionResult> GetSpaces(CancellationToken token)
     {
-        return WithOwnerAsync(ownerId => manager.GetSpacesAsync(ownerId, token));
+        return WithUserAsync(userId => manager.GetSpacesAsync(userId, token));
     }
 
     [HttpPost("budget-spaces")]
@@ -42,7 +43,7 @@ public sealed class FinanceController(IFinanceManager manager, FinanceRequestVal
     [HttpGet("accounts")]
     public Task<IActionResult> GetAccounts([FromQuery] Guid? budgetSpaceId, CancellationToken token)
     {
-        return WithOwnerAsync(ownerId => manager.GetAccountsAsync(ownerId, budgetSpaceId, token));
+        return WithUserAsync(ownerId => manager.GetAccountsAsync(ownerId, budgetSpaceId, token), budgetSpaceId, token);
     }
 
     [HttpPost("accounts")]
@@ -76,7 +77,7 @@ public sealed class FinanceController(IFinanceManager manager, FinanceRequestVal
     [HttpGet("categories")]
     public Task<IActionResult> GetCategories([FromQuery] Guid? budgetSpaceId, CancellationToken token)
     {
-        return WithOwnerAsync(ownerId => manager.GetCategoriesAsync(ownerId, budgetSpaceId, token));
+        return WithUserAsync(ownerId => manager.GetCategoriesAsync(ownerId, budgetSpaceId, token), budgetSpaceId, token);
     }
 
     [HttpPost("categories")]
@@ -104,16 +105,18 @@ public sealed class FinanceController(IFinanceManager manager, FinanceRequestVal
     public async Task<IActionResult> DeleteCategory(Guid categoryId, CancellationToken token)
     {
         if (OwnerId is null) return Unauthorized();
-        return await manager.DeleteCategoryAsync(OwnerId, categoryId, token) ? NoContent() : Conflict(new
+        return await manager.DeleteCategoryAsync(OwnerId, categoryId, token) switch
         {
-            message = "A category with assigned transactions cannot be deleted."
-        });
+            CategoryDeleteResult.Deleted => NoContent(),
+            CategoryDeleteResult.InUse => Conflict(new { message = "A category with assigned transactions cannot be deleted." }),
+            _ => NotFound()
+        };
     }
 
     [HttpGet("transactions")]
     public Task<IActionResult> GetTransactions([FromQuery] Guid? budgetSpaceId, CancellationToken token)
     {
-        return WithOwnerAsync(ownerId => manager.GetTransactionsAsync(ownerId, budgetSpaceId, token));
+        return WithUserAsync(ownerId => manager.GetTransactionsAsync(ownerId, budgetSpaceId, token), budgetSpaceId, token);
     }
 
     [HttpGet("transactions/page")]
@@ -122,7 +125,7 @@ public sealed class FinanceController(IFinanceManager manager, FinanceRequestVal
         if (OwnerId is null) return Unauthorized();
         if (query.Offset < 0 || query.Limit is < 1 or > 100 || query.From > query.To ||
             query.Kinds.Any(kind => !Enum.IsDefined(kind))) return BadRequest();
-        return Ok(await manager.GetTransactionPageAsync(OwnerId, query, token));
+        return await WithUserAsync(ownerId => manager.GetTransactionPageAsync(ownerId, query, token), query.BudgetSpaceId, token);
     }
 
     [HttpPost("transactions")]
@@ -133,7 +136,7 @@ public sealed class FinanceController(IFinanceManager manager, FinanceRequestVal
         if (OwnerId is null) return Unauthorized();
 
         var response = await manager.CreateTransactionAsync(OwnerId, request, token);
-        return response is null ? BadRequest() : Created($"/api/transactions/{response.Id}", response);
+        return response is null ? NotFound() : Created($"/api/transactions/{response.Id}", response);
     }
 
     [HttpPut("transactions/{transactionId:guid}")]
@@ -142,16 +145,36 @@ public sealed class FinanceController(IFinanceManager manager, FinanceRequestVal
         var errors = validator.Validate(request);
         if (errors.Count > 0) return ValidationProblem(new ValidationProblemDetails(errors));
         if (OwnerId is null) return Unauthorized();
-        var response = await manager.UpdateTransactionAsync(OwnerId, transactionId, request, token);
-        return response is null ? BadRequest() : Ok(response);
+        if (request.Version is null) return BadRequest();
+        try
+        {
+            var response = await manager.UpdateTransactionAsync(OwnerId, transactionId, request, token);
+            return response is null ? NotFound() : Ok(response);
+        }
+        catch (TransactionVersionConflictException)
+        {
+            return Conflict();
+        }
     }
 
     [HttpDelete("transactions/{transactionId:guid}")]
-    public async Task<IActionResult> DeleteTransaction(Guid transactionId, CancellationToken token)
+    public async Task<IActionResult> DeleteTransaction(Guid transactionId, [FromQuery] Guid? version, CancellationToken token)
     {
         if (OwnerId is null) return Unauthorized();
-        return await manager.DeleteTransactionAsync(OwnerId, transactionId, token) ? NoContent() : NotFound();
+        if (version is not Guid expectedVersion) return BadRequest();
+        try
+        {
+            return await manager.DeleteTransactionAsync(OwnerId, transactionId, expectedVersion, token) ? NoContent() : NotFound();
+        }
+        catch (TransactionVersionConflictException)
+        {
+            return Conflict();
+        }
     }
+
+    [HttpGet("transfer-accounts")]
+    public Task<IActionResult> GetTransferAccounts(CancellationToken token)
+        => WithUserAsync(userId => manager.GetTransferAccountsAsync(userId, token));
 
     [HttpPost("transfers")]
     public async Task<IActionResult> CreateTransfer(TransferRequest request, CancellationToken token)
@@ -161,13 +184,13 @@ public sealed class FinanceController(IFinanceManager manager, FinanceRequestVal
         if (OwnerId is null) return Unauthorized();
 
         var response = await manager.CreateTransferAsync(OwnerId, request, token);
-        return response is null ? BadRequest() : Created($"/api/transfers/{response.Id}", response);
+        return response is null ? NotFound() : Created($"/api/transfers/{response.Id}", response);
     }
 
     [HttpGet("dashboard")]
     public Task<IActionResult> GetDashboard([FromQuery] Guid? budgetSpaceId, CancellationToken token)
     {
-        return WithOwnerAsync(ownerId => manager.DashboardAsync(ownerId, budgetSpaceId, token));
+        return WithUserAsync(ownerId => manager.DashboardAsync(ownerId, budgetSpaceId, token), budgetSpaceId, token);
     }
 
     [HttpGet("reports/monthly")]
@@ -176,7 +199,7 @@ public sealed class FinanceController(IFinanceManager manager, FinanceRequestVal
         if (OwnerId is null) return Unauthorized();
         if (year is < 1 or > 9999 || month is < 1 or > 12 || (year == 9999 && month == 12)) return BadRequest();
 
-        return Ok(await manager.MonthlyReportAsync(OwnerId, year, month, budgetSpaceId, token));
+        return await WithUserAsync(ownerId => manager.MonthlyReportAsync(ownerId, year, month, budgetSpaceId, token), budgetSpaceId, token);
     }
 
     [HttpGet("reports")]
@@ -186,12 +209,14 @@ public sealed class FinanceController(IFinanceManager manager, FinanceRequestVal
         if (from is null || to is null || from > to)
             return BadRequest(new { message = ValidationMessages.Get("DateRangeInvalid") });
 
-        return Ok(await manager.ReportAsync(OwnerId, from.Value, to.Value, budgetSpaceId, token));
+        return await WithUserAsync(ownerId => manager.ReportAsync(ownerId, from.Value, to.Value, budgetSpaceId, token), budgetSpaceId, token);
     }
 
-    private async Task<IActionResult> WithOwnerAsync<T>(Func<string, Task<T>> action)
+    private async Task<IActionResult> WithUserAsync<T>(Func<string, Task<T>> action, Guid? budgetSpaceId = null,
+        CancellationToken token = default)
     {
-        if (OwnerId is null) return Unauthorized();
-        return Ok(await action(OwnerId));
+        if (OwnerId is not string userId) return Unauthorized();
+        if (budgetSpaceId is Guid id && !await manager.CanAccessSpaceAsync(userId, id, token)) return NotFound();
+        return Ok(await action(userId));
     }
 }

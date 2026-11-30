@@ -96,19 +96,26 @@ export function useTransactions(): UseTransactionsReturn {
   const maxCategoryCents = computed(() => Math.max(...categoryBreakdown.value.map(item => item.cents), 1))
 
   async function load(): Promise<void> {
-    ;[accounts.value, categories.value] = await Promise.all([api.accounts(activeId.value), api.categories(activeId.value)])
+    const id = activeId.value
+    if (!id) return
+    const [loadedAccounts, loadedCategories] = await Promise.all([api.accounts(id), api.categories(id)])
+    if (id !== activeId.value) return
+    accounts.value = loadedAccounts
+    categories.value = loadedCategories
     await loadPage()
   }
 
   async function loadPage(): Promise<void> {
     const version = ++requestVersion
+    const id = activeId.value
+    if (!id) return
     const result = await api.transactionPage({
-      offset: (page.value - 1) * pageSize, limit: pageSize, budgetSpaceId: activeId.value,
+      offset: (page.value - 1) * pageSize, limit: pageSize, budgetSpaceId: id,
       from: filters.value.from, to: filters.value.to,
       kinds: filters.value.kinds, accountIds: filters.value.accountIds,
       categoryIds: [...selectedCategories.value],
     })
-    if (version !== requestVersion) return
+    if (version !== requestVersion || id !== activeId.value) return
     items.value = result.items
     total.value = result.total
   }

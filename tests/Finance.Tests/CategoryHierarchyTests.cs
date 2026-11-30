@@ -18,8 +18,8 @@ public sealed class CategoryHierarchyTests
     {
         await using var database = CreateDatabase();
         var ownerId = "owner";
-        var targetSpace = new BudgetSpace { OwnerId = ownerId, Name = "Domowy" };
-        var otherSpace = new BudgetSpace { OwnerId = ownerId, Name = "Wspólny" };
+        var targetSpace = BudgetSpaceFixture.Create(ownerId, "Domowy");
+        var otherSpace = BudgetSpaceFixture.Create(ownerId, "Wspólny");
         var parent = new Category
         {
             BudgetSpace = otherSpace,
@@ -41,7 +41,7 @@ public sealed class CategoryHierarchyTests
     {
         await using var database = CreateDatabase();
         var ownerId = "owner";
-        var space = new BudgetSpace { OwnerId = ownerId, Name = "Domowy" };
+        var space = BudgetSpaceFixture.Create(ownerId, "Domowy");
         var incomeParent = new Category
         {
             BudgetSpace = space,
@@ -63,7 +63,7 @@ public sealed class CategoryHierarchyTests
     {
         await using var database = CreateDatabase();
         var ownerId = "owner";
-        var space = new BudgetSpace { OwnerId = ownerId, Name = "Domowy" };
+        var space = BudgetSpaceFixture.Create(ownerId, "Domowy");
         var parent = new Category
         {
             BudgetSpace = space,

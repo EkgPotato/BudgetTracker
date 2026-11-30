@@ -5,4 +5,5 @@ public sealed record TransferRequest(
     Guid DestinationAccountId,
     decimal Amount,
     DateOnly OccurredOn,
-    string? Description);
+    string? Description,
+    bool ShareNote = false);

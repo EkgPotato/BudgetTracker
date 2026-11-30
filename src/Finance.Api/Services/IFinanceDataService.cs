@@ -8,7 +8,11 @@ namespace Finance.Api.Services;
 public interface IFinanceDataService
 {
     Task<List<BudgetSpace>> GetSpacesAsync(string ownerId, CancellationToken cancellationToken);
+    async Task<bool> CanAccessSpaceAsync(string userId, Guid budgetSpaceId, CancellationToken cancellationToken)
+        => (await GetSpacesAsync(userId, cancellationToken)).Any(space => space.Id == budgetSpaceId && space.IsActive);
     Task<BudgetSpace> CreateSpaceAsync(string ownerId, BudgetSpaceRequest request, CancellationToken cancellationToken);
+    Task<IReadOnlyList<TransferAccountResponse>> GetTransferAccountsAsync(string userId, CancellationToken cancellationToken)
+        => throw new NotSupportedException();
     Task<List<Account>> GetAccountsAsync(string ownerId, CancellationToken cancellationToken);
     Task<List<Account>> GetAccountsAsync(string ownerId, Guid? budgetSpaceId, CancellationToken cancellationToken)
         => GetAccountsAsync(ownerId, cancellationToken);
@@ -30,11 +34,15 @@ public interface IFinanceDataService
     Task<Category?> CreateCategoryAsync(string ownerId, CategoryRequest request, CancellationToken cancellationToken);
     Task<Category?> UpdateCategoryAsync(string ownerId, Guid categoryId, CategoryRequest request, CancellationToken cancellationToken)
         => throw new NotSupportedException();
-    Task<bool> DeleteCategoryAsync(string ownerId, Guid categoryId, CancellationToken cancellationToken)
+    Task<CategoryDeleteResult> DeleteCategoryAsync(string ownerId, Guid categoryId, CancellationToken cancellationToken)
         => throw new NotSupportedException();
     Task<List<FinancialTransaction>> GetTransactionsAsync(string ownerId, CancellationToken cancellationToken);
     Task<List<FinancialTransaction>> GetTransactionsAsync(string ownerId, Guid? budgetSpaceId, CancellationToken cancellationToken)
         => GetTransactionsAsync(ownerId, cancellationToken);
+    async Task<IReadOnlyList<TransactionResponse>> GetTransactionResponsesAsync(
+        string userId, Guid? budgetSpaceId, int? limit, CancellationToken cancellationToken)
+        => (await GetTransactionsAsync(userId, null, null, limit, budgetSpaceId, cancellationToken))
+            .Select(TransactionResponse.FromTransaction).ToList();
     Task<TransactionPageResponse> GetTransactionPageAsync(string ownerId, TransactionPageQuery query, CancellationToken cancellationToken)
         => throw new NotSupportedException();
     async Task<IReadOnlyList<ReportCategoryResponse>> GetReportCategoriesAsync(string ownerId, DateOnly from, DateOnly to, Guid? budgetSpaceId, CancellationToken cancellationToken)
@@ -72,7 +80,7 @@ public interface IFinanceDataService
     Task<FinancialTransaction?> CreateTransactionAsync(string ownerId, TransactionRequest request, CancellationToken cancellationToken);
     Task<FinancialTransaction?> UpdateTransactionAsync(string ownerId, Guid transactionId, TransactionRequest request, CancellationToken cancellationToken)
         => throw new NotSupportedException();
-    Task<bool> DeleteTransactionAsync(string ownerId, Guid transactionId, CancellationToken cancellationToken)
+    Task<bool> DeleteTransactionAsync(string ownerId, Guid transactionId, Guid version, CancellationToken cancellationToken)
         => throw new NotSupportedException();
     Task<Transfer?> CreateTransferAsync(string ownerId, TransferRequest request, CancellationToken cancellationToken);
 }

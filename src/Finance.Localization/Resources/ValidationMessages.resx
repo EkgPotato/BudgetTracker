@@ -44,4 +44,20 @@
   <data name="SmtpTimeoutInvalid" xml:space="preserve"><value>SMTP timeout must be positive.</value></data>
   <data name="ConfirmationEmailSubject" xml:space="preserve"><value>Confirm your Grosik account</value></data>
   <data name="ConfirmationEmailBody" xml:space="preserve"><value>Confirm your email address by opening this link: {0}</value></data>
+  <data name="BudgetSharingNotFound" xml:space="preserve"><value>This wallet is unavailable.</value></data>
+  <data name="BudgetSharingOwnerRequired" xml:space="preserve"><value>Only a wallet owner can manage access.</value></data>
+  <data name="BudgetSharingMemberNotFound" xml:space="preserve"><value>This person is not a member of this wallet.</value></data>
+  <data name="BudgetSharingLastOwner" xml:space="preserve"><value>The wallet must have at least one owner.</value></data>
+  <data name="BudgetSharingInvalidRole" xml:space="preserve"><value>Choose an owner or editor role.</value></data>
+  <data name="BudgetInvitationInvalidEmail" xml:space="preserve"><value>Enter a valid email address.</value></data>
+  <data name="BudgetInvitationAlreadyMember" xml:space="preserve"><value>This person already has access to the wallet.</value></data>
+  <data name="BudgetInvitationAlreadyPending" xml:space="preserve"><value>An invitation already exists for this address. You can resend it.</value></data>
+  <data name="BudgetInvitationInvalidToken" xml:space="preserve"><value>This invitation link is invalid.</value></data>
+  <data name="BudgetInvitationNotFound" xml:space="preserve"><value>This invitation could not be found.</value></data>
+  <data name="BudgetInvitationWrongEmail" xml:space="preserve"><value>Sign in with the confirmed email address that received this invitation.</value></data>
+  <data name="BudgetInvitationClosed" xml:space="preserve"><value>This invitation was already used or cancelled.</value></data>
+  <data name="BudgetInvitationExpired" xml:space="preserve"><value>This invitation has expired. Ask a wallet owner to send a new link.</value></data>
+  <data name="BudgetInvitationSendFailed" xml:space="preserve"><value>The invitation was saved, but the email could not be sent. You can resend it.</value></data>
+  <data name="BudgetInvitationEmailSubject" xml:space="preserve"><value>Invitation to a Grosik wallet</value></data>
+  <data name="BudgetInvitationEmailBody" xml:space="preserve"><value>You've been invited to the Grosik wallet “{0}”. Open this link within 7 days and sign in using the email address that received the invitation: {1}</value></data>
 </root>

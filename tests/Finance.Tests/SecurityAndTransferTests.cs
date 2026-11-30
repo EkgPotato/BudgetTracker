@@ -66,6 +66,7 @@ public sealed class SecurityAndTransferTests : IClassFixture<ApiContractTests.Te
         Assert.True(user.OnboardingCompleted);
         var database = scope.ServiceProvider.GetRequiredService<FinanceDbContext>();
         Assert.Single(database.Accounts.Where(account => account.BudgetSpace!.OwnerId == user.Id));
+        Assert.Single(database.BudgetSpaceMembers.Where(member => member.UserId == user.Id && member.Role == BudgetSpaceRole.Owner));
     }
 
     [Fact]
@@ -76,7 +77,7 @@ public sealed class SecurityAndTransferTests : IClassFixture<ApiContractTests.Te
         var service = scope.ServiceProvider.GetRequiredService<IFinanceDataService>();
         var owner = Guid.NewGuid().ToString();
         var outsider = Guid.NewGuid().ToString();
-        var budget = new BudgetSpace { OwnerId = owner, Name = "Budget" };
+        var budget = BudgetSpaceFixture.Create(owner, "Budget");
         var source = new Account { BudgetSpace = budget, Name = "Source", Type = AccountType.Bank };
         var destination = new Account { BudgetSpace = budget, Name = "Destination", Type = AccountType.Bank };
         database.Accounts.AddRange(source, destination);

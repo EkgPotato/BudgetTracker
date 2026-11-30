@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { api, apiErrorMessage, session } from '@/api'
 import type { AccountType } from '@/types'
 import LanguageSelector from '@/components/LanguageSelector.vue'
 import { t } from '@/i18n'
+import { authReturnPath } from '@/walletInvitation'
 
 const router = useRouter()
+const route = useRoute()
 const displayName = ref(session.user?.displayName ?? '')
 const spaceName = ref('My budget')
 const accountName = ref('Main account')
@@ -27,7 +29,7 @@ async function finish() {
       openingBalance: openingBalance.value,
     })
     session.updateUser(user)
-    await router.push('/')
+    await router.push(authReturnPath(route.query.redirect))
   } catch (caughtError: unknown) {
     error.value = apiErrorMessage(caughtError, t('onboarding.saveFailed'))
   } finally { busy.value = false }

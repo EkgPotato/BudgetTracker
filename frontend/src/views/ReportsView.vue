@@ -24,17 +24,18 @@ function applyPreset(): void {
 }
 async function load(): Promise<void> {
   const version = ++requestVersion
+  const budgetSpaceId = activeId.value
+  if (!budgetSpaceId) return
   error.value = ''
   if (!from.value || !to.value || from.value > to.value) { error.value = t('finance.reports.invalidRange'); report.value = undefined; return }
   try {
-    const result = await api.reportRange(from.value, to.value, activeId.value)
+    const result = await api.reportRange(from.value, to.value, budgetSpaceId)
     if (version === requestVersion) report.value = result
   } catch (caught: unknown) {
     if (version === requestVersion) { report.value = undefined; error.value = apiErrorMessage(caught, t('finance.reports.loadError')) }
   }
 }
 watch(preset, () => { if (preset.value !== 'custom') applyPreset(); void load() })
-watch(activeId, () => { void load() })
 onMounted(() => { applyPreset(); void load() })
 </script>
 

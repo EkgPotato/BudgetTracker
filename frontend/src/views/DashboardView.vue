@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { api } from '@/api'
 import { formatMoney, t } from '@/i18n'
 import { accountTypeLabel, type Dashboard } from '@/types'
@@ -34,6 +34,7 @@ async function loadAnalytics(budgetSpaceId: string, version: number): Promise<vo
 async function load(): Promise<void> {
   const version = ++requestVersion
   const budgetSpaceId = activeId.value
+  if (!budgetSpaceId) return
   error.value = ''
   try {
     const result = await api.dashboard(budgetSpaceId)
@@ -42,7 +43,6 @@ async function load(): Promise<void> {
   } catch { if (version === requestVersion) error.value = t('finance.dashboard.loadError'); return }
   await loadAnalytics(budgetSpaceId, version)
 }
-watch(activeId, () => { void load() })
 onMounted(() => { void load() })
 </script>
 <template><div v-if="error" class="notice">{{ error }}</div><template v-else>

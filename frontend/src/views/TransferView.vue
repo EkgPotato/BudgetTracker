@@ -1,27 +1,44 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ElOptionGroup } from 'element-plus'
 import { api, apiErrorMessage } from '@/api'
 import { localDateInputValue } from '@/date'
 import { t } from '@/i18n'
-import type { Account } from '@/types'
+import type { TransferAccount } from '@/types'
 import '@/locales/operationMessages'
 const emit = defineEmits<{ transferred: [] }>()
 const props = defineProps<{ budgetSpaceId?: string }>()
 
-const accounts = ref<Account[]>([])
+const accounts = ref<TransferAccount[]>([])
 const done = ref('')
 const error = ref('')
 const refreshWarning = ref('')
 const busy = ref(false)
 const form = ref({ sourceAccountId: '', destinationAccountId: '', amount: 0, occurredOn: localDateInputValue(), description: '' })
-const visibleAccounts = computed(() => accounts.value.filter(account => account.isActive !== false && (!props.budgetSpaceId || account.budgetSpaceId === props.budgetSpaceId)))
+const groups = computed(() => {
+  const byWallet = new Map<string, { id: string; name: string; accounts: TransferAccount[] }>()
+  for (const account of accounts.value) {
+    const group = byWallet.get(account.budgetSpaceId) ?? { id: account.budgetSpaceId, name: account.budgetSpaceName, accounts: [] }
+    group.accounts.push(account)
+    byWallet.set(account.budgetSpaceId, group)
+  }
+  return [...byWallet.values()]
+})
+let loadVersion = 0
+
+function accountLabel(account: TransferAccount): string { return `${account.budgetSpaceName} / ${account.name}` }
 
 async function load(): Promise<void> {
-  accounts.value = await api.accounts()
-  if (!visibleAccounts.value.some(account => account.id === form.value.sourceAccountId))
-    form.value.sourceAccountId = visibleAccounts.value[0]?.id ?? ''
-  if (!visibleAccounts.value.some(account => account.id === form.value.destinationAccountId && account.id !== form.value.sourceAccountId))
-    form.value.destinationAccountId = visibleAccounts.value.find(account => account.id !== form.value.sourceAccountId)?.id ?? ''
+  const version = ++loadVersion
+  const loaded = await api.transferAccounts()
+  if (version !== loadVersion) return
+  accounts.value = loaded
+  if (!loaded.some(account => account.id === form.value.sourceAccountId))
+    form.value.sourceAccountId = (loaded.find(account => account.budgetSpaceId === props.budgetSpaceId) ?? loaded[0])?.id ?? ''
+  if (!loaded.some(account => account.id === form.value.destinationAccountId && account.id !== form.value.sourceAccountId)) {
+    const source = loaded.find(account => account.id === form.value.sourceAccountId)
+    form.value.destinationAccountId = loaded.find(account => account.budgetSpaceId === source?.budgetSpaceId && account.id !== source?.id)?.id ?? ''
+  }
 }
 function swapAccounts(): void { [form.value.sourceAccountId, form.value.destinationAccountId] = [form.value.destinationAccountId, form.value.sourceAccountId] }
 
@@ -34,13 +51,15 @@ async function save(): Promise<void> {
   if (!form.value.sourceAccountId || !form.value.destinationAccountId) { error.value = t('finance.transfer.missingAccounts'); return }
   if (!Number.isFinite(form.value.amount) || form.value.amount < 0.01) { error.value = t('finance.transfer.invalidAmount'); return }
   busy.value = true
-  try { await api.createTransfer(form.value) } catch (caughtError: unknown) {
+  try { await api.createTransfer({ ...form.value, shareNote: true }) } catch (caughtError: unknown) {
     error.value = apiErrorMessage(caughtError, t('finance.transfer.createError'))
+    await load().catch(() => undefined)
     busy.value = false
     return
   }
   done.value = t('finance.transfer.created')
   form.value.amount = 0
+  form.value.description = ''
   emit('transferred')
   try { await load() } catch { refreshWarning.value = t('operations.refreshFailed') }
   finally { busy.value = false }
@@ -48,8 +67,15 @@ async function save(): Promise<void> {
 
 function refreshAccounts(): void { void load().catch(caughtError => { error.value = apiErrorMessage(caughtError, t('finance.transfer.loadError')) }) }
 watch(() => props.budgetSpaceId, refreshAccounts)
-onMounted(() => { window.addEventListener('grosik:accounts-changed', refreshAccounts); refreshAccounts() })
-onBeforeUnmount(() => { window.removeEventListener('grosik:accounts-changed', refreshAccounts) })
+onMounted(() => {
+  window.addEventListener('grosik:accounts-changed', refreshAccounts)
+  window.addEventListener('focus', refreshAccounts)
+  refreshAccounts()
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('grosik:accounts-changed', refreshAccounts)
+  window.removeEventListener('focus', refreshAccounts)
+})
 </script>
 
 <template>
@@ -77,12 +103,20 @@ onBeforeUnmount(() => { window.removeEventListener('grosik:accounts-changed', re
         <div class="account-pair">
           <label>
             <span>{{ t('finance.transfer.fromAccount') }}</span>
-            <el-select v-model="form.sourceAccountId" filterable><el-option v-for="account in visibleAccounts" :key="account.id" :value="account.id" :label="account.name" /></el-select>
+            <el-select v-model="form.sourceAccountId" filterable :disabled="busy">
+              <ElOptionGroup v-for="group in groups" :key="group.id" :label="group.name">
+                <el-option v-for="account in group.accounts" :key="account.id" :value="account.id" :label="accountLabel(account)" :disabled="account.id === form.destinationAccountId">{{ account.name }}</el-option>
+              </ElOptionGroup>
+            </el-select>
           </label>
-          <el-tooltip :content="t('finance.transfer.swapHint')" placement="top"><el-button class="transfer-arrow" circle type="primary" plain :aria-label="t('finance.transfer.swapHint')" @click="swapAccounts">⇄</el-button></el-tooltip>
+          <el-button class="transfer-arrow" circle type="primary" plain :aria-label="t('finance.transfer.swapHint')" :title="t('finance.transfer.swapHint')" :disabled="busy || !form.sourceAccountId || !form.destinationAccountId" @click="swapAccounts">⇄</el-button>
           <label>
             <span>{{ t('finance.transfer.toAccount') }}</span>
-            <el-select v-model="form.destinationAccountId" filterable><el-option v-for="account in visibleAccounts" :key="account.id" :value="account.id" :label="account.name" :disabled="account.id === form.sourceAccountId" /></el-select>
+            <el-select v-model="form.destinationAccountId" filterable :disabled="busy">
+              <ElOptionGroup v-for="group in groups" :key="group.id" :label="group.name">
+                <el-option v-for="account in group.accounts" :key="account.id" :value="account.id" :label="accountLabel(account)" :disabled="account.id === form.sourceAccountId">{{ account.name }}</el-option>
+              </ElOptionGroup>
+            </el-select>
           </label>
         </div>
 
@@ -94,11 +128,15 @@ onBeforeUnmount(() => { window.removeEventListener('grosik:accounts-changed', re
           <label><span>{{ t('finance.transfer.date') }}</span><el-date-picker v-model="form.occurredOn" type="date" value-format="YYYY-MM-DD" /></label>
         </div>
 
-        <label class="description-field"><span>{{ t('finance.transfer.description') }} <em>{{ t('finance.transfer.optional') }}</em></span><el-input v-model.trim="form.description" :placeholder="t('finance.transfer.descriptionPlaceholder')" /></label>
+        <label class="description-field">
+          <span>{{ t('sharing.transferNote') }} <em>{{ t('finance.transfer.optional') }}</em></span>
+          <el-input v-model.trim="form.description" :placeholder="t('finance.transfer.descriptionPlaceholder')" aria-describedby="transfer-note-hint" :disabled="busy" />
+          <span id="transfer-note-hint" class="muted">{{ t('sharing.transferNoteHint') }}</span>
+        </label>
         <p v-if="error" class="notice">{{ error }}</p>
         <p v-if="refreshWarning" class="notice" role="alert">{{ refreshWarning }}</p>
         <div class="transfer-actions">
-          <el-button type="primary" native-type="submit" class="transfer-submit" :disabled="busy || accounts.length < 2">{{ busy ? t('finance.transfer.saving') : t('finance.transfer.submit') }}</el-button>
+          <el-button type="primary" native-type="submit" class="transfer-submit" :disabled="busy || accounts.length < 2 || !form.sourceAccountId || !form.destinationAccountId">{{ busy ? t('finance.transfer.saving') : t('finance.transfer.submit') }}</el-button>
           <p v-if="done" class="success">{{ done }}</p>
         </div>
       </form>

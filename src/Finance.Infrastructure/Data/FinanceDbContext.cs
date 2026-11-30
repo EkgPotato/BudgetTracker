@@ -9,6 +9,8 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options)
     : IdentityDbContext<FinanceUser>(options)
 {
     public DbSet<BudgetSpace> BudgetSpaces => Set<BudgetSpace>();
+    public DbSet<BudgetSpaceMember> BudgetSpaceMembers => Set<BudgetSpaceMember>();
+    public DbSet<BudgetSpaceInvitation> BudgetSpaceInvitations => Set<BudgetSpaceInvitation>();
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<FinancialTransaction> Transactions => Set<FinancialTransaction>();
@@ -32,6 +34,36 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options)
                 .WithMany()
                 .HasForeignKey(space => space.OwnerId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<BudgetSpaceMember>(entity =>
+        {
+            entity.HasKey(member => new { member.BudgetSpaceId, member.UserId }).IsClustered(false);
+            entity.HasIndex(member => member.UserId);
+            entity.HasOne(member => member.BudgetSpace)
+                .WithMany(space => space.Members)
+                .HasForeignKey(member => member.BudgetSpaceId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<FinanceUser>()
+                .WithMany()
+                .HasForeignKey(member => member.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.ToTable(table => table.HasCheckConstraint("CK_BudgetSpaceMembers_Role", "[Role] IN (1, 2)"));
+        });
+
+        modelBuilder.Entity<BudgetSpaceInvitation>(entity =>
+        {
+            entity.Property(invite => invite.Email).HasMaxLength(256);
+            entity.Property(invite => invite.NormalizedEmail).HasMaxLength(256);
+            entity.Property(invite => invite.TokenHash).HasMaxLength(64).IsFixedLength().IsUnicode(false);
+            entity.HasIndex(invite => invite.TokenHash).IsUnique();
+            entity.HasIndex(invite => new { invite.BudgetSpaceId, invite.NormalizedEmail })
+                .IsUnique().HasFilter("[ClosedAtUtc] IS NULL");
+            entity.HasOne<BudgetSpace>()
+                .WithMany()
+                .HasForeignKey(invite => invite.BudgetSpaceId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.ToTable(table => table.HasCheckConstraint("CK_BudgetSpaceInvitations_Role", "[Role] IN (1, 2)"));
         });
 
         modelBuilder.Entity<Account>(entity =>
@@ -96,6 +128,7 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options)
 
         modelBuilder.Entity<FinancialTransaction>(entity =>
         {
+            entity.Property(transaction => transaction.Version).IsConcurrencyToken();
             entity.Property(transaction => transaction.Amount)
                 .HasPrecision(19, 4);
             entity.Property(transaction => transaction.Description)

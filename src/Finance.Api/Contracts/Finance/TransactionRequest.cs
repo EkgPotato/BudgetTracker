@@ -8,4 +8,5 @@ public sealed record TransactionRequest(
     TransactionKind Kind,
     decimal Amount,
     DateOnly OccurredOn,
-    string? Description);
+    string? Description,
+    Guid? Version = null);

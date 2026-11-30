@@ -28,8 +28,9 @@ public sealed class OnboardingService(FinanceDbContext database) : IOnboardingSe
     private async Task SaveOnboardingAsync(FinanceUser user, CompleteOnboardingRequest request,
         CancellationToken cancellationToken)
     {
-        var existingAccount = await database.Accounts
-            .AnyAsync(account => account.BudgetSpace!.OwnerId == user.Id, cancellationToken);
+        var existingAccount = await database.Accounts.AnyAsync(account =>
+            account.BudgetSpace!.OwnerId == user.Id && account.BudgetSpace.Members.Any(member =>
+                member.UserId == user.Id && member.Role == BudgetSpaceRole.Owner), cancellationToken);
 
         if (!existingAccount)
         {
@@ -38,6 +39,12 @@ public sealed class OnboardingService(FinanceDbContext database) : IOnboardingSe
                 OwnerId = user.Id,
                 Name = request.BudgetSpaceName!.Trim()
             };
+            budgetSpace.Members.Add(new BudgetSpaceMember
+            {
+                BudgetSpaceId = budgetSpace.Id,
+                UserId = user.Id,
+                Role = BudgetSpaceRole.Owner
+            });
             var account = new Account
             {
                 BudgetSpace = budgetSpace,

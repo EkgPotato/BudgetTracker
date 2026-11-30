@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { api, apiErrorMessage } from '@/api'
+import { ApiError, api, apiErrorMessage } from '@/api'
 import ActionConfirmationDialog from '@/components/ActionConfirmationDialog.vue'
 import { useActionConfirmation } from '@/composables/useActionConfirmation'
 import RowActions from '@/components/RowActions.vue'
@@ -17,19 +17,24 @@ const loading = ref(true)
 const busy = ref(false)
 const editingAccount = ref<Account | null>(null)
 const { confirmation, confirmationOpen, requestConfirmation, confirmAction } = useActionConfirmation()
-const { activeId, setSpaces } = useBudgetSpace()
+const { activeId, isOwner, refresh } = useBudgetSpace()
 const form = ref<{ name: string; description: string; type: AccountType; openingBalance: number }>({ name: '', description: '', type: 'bank', openingBalance: 0 })
 const activeAccounts = computed(() => accounts.value.filter(account => account.budgetSpaceId === activeId.value && account.isActive !== false))
 
 async function load(): Promise<void> {
   loading.value = true; error.value = ''
-  try { const [allAccounts, loadedSpaces] = await Promise.all([api.accounts(), api.spaces()]); accounts.value = allAccounts; setSpaces(loadedSpaces) }
+  try { accounts.value = activeId.value ? await api.accounts(activeId.value) : [] }
   catch (caughtError: unknown) { error.value = apiErrorMessage(caughtError, t('finance.accounts.loadError')) }
   finally { loading.value = false }
 }
 
+function showWriteError(caught: unknown): void {
+  error.value = apiErrorMessage(caught, t('finance.accounts.createError'))
+  if (caught instanceof ApiError && caught.status === 404) void refresh().catch(() => undefined)
+}
+
 async function save(): Promise<void> {
-  if (busy.value) return
+  if (busy.value || !isOwner.value) return
   error.value = ''; saved.value = ''
   if (!activeId.value) { error.value = t('finance.accounts.selectBudgetSpace'); return }
   if (!editingAccount.value && !Number.isFinite(form.value.openingBalance)) { error.value = t('finance.accounts.invalidOpeningBalance'); return }
@@ -46,7 +51,7 @@ async function save(): Promise<void> {
     editingAccount.value = null
     await load()
     window.dispatchEvent(new Event('grosik:accounts-changed'))
-  } catch (caughtError: unknown) { error.value = apiErrorMessage(caughtError, t('finance.accounts.createError')) }
+  } catch (caughtError: unknown) { showWriteError(caughtError) }
   finally { busy.value = false }
 }
 
@@ -57,10 +62,11 @@ function archive(account: Account): void {
     subject: account.name,
     confirmLabel: t('finance.accounts.archive'),
     async run() {
+      if (!isOwner.value) return
       busy.value = true
       error.value = ''
       try { await api.archiveAccount(account.id); await load(); window.dispatchEvent(new Event('grosik:accounts-changed')) }
-      catch (caught: unknown) { error.value = apiErrorMessage(caught, t('finance.accounts.createError')) }
+      catch (caught: unknown) { showWriteError(caught) }
       finally { busy.value = false }
     },
   })
@@ -92,6 +98,7 @@ onMounted(() => { void load() })
           <span>{{ account.name }}<small>{{ accountTypeLabel(account.type) }}<template v-if="account.description"> · {{ account.description }}</template></small></span>
           <strong>{{ formatMoney(account.balance) }}</strong>
           <RowActions
+            v-if="isOwner"
             :row-name="account.name"
             :disabled="busy"
             :actions="[
@@ -105,7 +112,7 @@ onMounted(() => { void load() })
       </template>
     </section>
 
-    <section class="panel"><h2>{{ editingAccount ? t('finance.accounts.editTitle') : t('finance.accounts.newAccount') }}</h2><form novalidate @submit.prevent="save">
+    <section v-if="isOwner" class="panel"><h2>{{ editingAccount ? t('finance.accounts.editTitle') : t('finance.accounts.newAccount') }}</h2><form novalidate @submit.prevent="save">
       <label>{{ t('finance.accounts.name') }}<el-input v-model.trim="form.name" required :placeholder="t('finance.accounts.namePlaceholder')" /></label>
       <label>{{ t('finance.accounts.description') }}<el-input v-model.trim="form.description" :placeholder="t('finance.accounts.descriptionPlaceholder')" /></label>
       <label>{{ t('finance.accounts.type') }}<el-select v-model="form.type"><el-option value="bank" :label="t('finance.accountTypes.bank')" /><el-option value="savings" :label="t('finance.accountTypes.savings')" /></el-select></label>
@@ -113,9 +120,10 @@ onMounted(() => { void load() })
       <p v-if="error" class="notice">{{ error }}</p><p v-if="saved" class="success">{{ saved }}</p>
       <div class="account-form-actions"><el-button v-if="editingAccount" :disabled="busy" @click="cancelEdit">{{ t('finance.transactions.cancel') }}</el-button><el-button type="primary" native-type="submit" :disabled="busy || loading">{{ busy ? t('finance.accounts.saving') : (editingAccount ? t('finance.accounts.save') : t('finance.accounts.add')) }}</el-button></div>
     </form></section>
+    <p v-else class="muted">{{ t('sharing.ownerOnlyAccounts') }}</p>
   </div><TransferView :key="activeId" :budget-space-id="activeId" @transferred="load" /></div>
   <ActionConfirmationDialog
-    v-if="confirmation"
+    v-if="isOwner && confirmation"
     v-model="confirmationOpen"
     :action="confirmation"
     @confirm="confirmAction"

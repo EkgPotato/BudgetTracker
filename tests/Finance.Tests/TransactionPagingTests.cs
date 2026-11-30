@@ -18,8 +18,8 @@ public sealed class TransactionPagingTests
     public async Task Page_filters_orders_and_excludes_other_owners()
     {
         await using var database = CreateDatabase();
-        var first = new Account { Name = "First", BudgetSpace = new BudgetSpace { Name = "A", OwnerId = "owner-a" } };
-        var other = new Account { Name = "Other", BudgetSpace = new BudgetSpace { Name = "B", OwnerId = "owner-b" } };
+        var first = new Account { Name = "First", BudgetSpace = BudgetSpaceFixture.Create("owner-a", "A") };
+        var other = new Account { Name = "Other", BudgetSpace = BudgetSpaceFixture.Create("owner-b", "B") };
         var date = new DateOnly(2026, 11, 1);
         database.AddRange(first, other,
             new FinancialTransaction { Account = first, Kind = TransactionKind.Expense, Amount = 1m, OccurredOn = date },
@@ -43,7 +43,7 @@ public sealed class TransactionPagingTests
     public async Task Balances_and_report_include_only_correct_transaction_types()
     {
         await using var database = CreateDatabase();
-        var account = new Account { Name = "Account", BudgetSpace = new BudgetSpace { Name = "Budget", OwnerId = "owner" } };
+        var account = new Account { Name = "Account", BudgetSpace = BudgetSpaceFixture.Create("owner", "Budget") };
         var date = new DateOnly(2026, 11, 1);
         database.AddRange(account,
             new FinancialTransaction { Account = account, Kind = TransactionKind.Income, Amount = 100m, OccurredOn = date },
@@ -52,7 +52,7 @@ public sealed class TransactionPagingTests
         await database.SaveChangesAsync();
 
         var service = new FinanceDataService(database);
-        var balances = await service.GetAccountBalancesAsync("owner", CancellationToken.None);
+        var balances = await service.GetAccountBalancesAsync("owner", null, CancellationToken.None);
         var report = await service.GetReportCategoriesAsync("owner", date, date, CancellationToken.None);
 
         Assert.Equal(50m, Assert.Single(balances).Balance);

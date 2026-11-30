@@ -87,6 +87,79 @@ namespace Finance.Infrastructure.Data.Migrations
                     b.ToTable("BudgetSpaces");
                 });
 
+            modelBuilder.Entity("Finance.Domain.Entities.BudgetSpaceInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BudgetSpaceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("ClosedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTimeOffset>("ExpiresAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("NormalizedEmail")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("char(64)")
+                        .IsFixedLength();
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("BudgetSpaceId", "NormalizedEmail")
+                        .IsUnique()
+                        .HasFilter("[ClosedAtUtc] IS NULL");
+
+                    b.ToTable("BudgetSpaceInvitations", t =>
+                        {
+                            t.HasCheckConstraint("CK_BudgetSpaceInvitations_Role", "[Role] IN (1, 2)");
+                        });
+                });
+
+            modelBuilder.Entity("Finance.Domain.Entities.BudgetSpaceMember", b =>
+                {
+                    b.Property<Guid>("BudgetSpaceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("int");
+
+                    b.HasKey("BudgetSpaceId", "UserId");
+
+                    SqlServerKeyBuilderExtensions.IsClustered(b.HasKey("BudgetSpaceId", "UserId"), false);
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("BudgetSpaceMembers", t =>
+                        {
+                            t.HasCheckConstraint("CK_BudgetSpaceMembers_Role", "[Role] IN (1, 2)");
+                        });
+                });
+
             modelBuilder.Entity("Finance.Domain.Entities.Category", b =>
                 {
                     b.Property<Guid>("Id")
@@ -160,6 +233,10 @@ namespace Finance.Infrastructure.Data.Migrations
                     b.Property<Guid?>("TransferId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
                     b.HasIndex("TransferId");
@@ -190,6 +267,9 @@ namespace Finance.Infrastructure.Data.Migrations
 
                     b.Property<Guid>("DestinationAccountId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsNoteShared")
+                        .HasColumnType("bit");
 
                     b.Property<DateOnly>("OccurredOn")
                         .HasColumnType("date");
@@ -438,6 +518,32 @@ namespace Finance.Infrastructure.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Finance.Domain.Entities.BudgetSpaceInvitation", b =>
+                {
+                    b.HasOne("Finance.Domain.Entities.BudgetSpace", null)
+                        .WithMany()
+                        .HasForeignKey("BudgetSpaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Finance.Domain.Entities.BudgetSpaceMember", b =>
+                {
+                    b.HasOne("Finance.Domain.Entities.BudgetSpace", "BudgetSpace")
+                        .WithMany("Members")
+                        .HasForeignKey("BudgetSpaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Finance.Infrastructure.Identity.FinanceUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("BudgetSpace");
+                });
+
             modelBuilder.Entity("Finance.Domain.Entities.Category", b =>
                 {
                     b.HasOne("Finance.Domain.Entities.BudgetSpace", "BudgetSpace")
@@ -565,6 +671,8 @@ namespace Finance.Infrastructure.Data.Migrations
                     b.Navigation("Accounts");
 
                     b.Navigation("Categories");
+
+                    b.Navigation("Members");
                 });
 
             modelBuilder.Entity("Finance.Domain.Entities.Category", b =>

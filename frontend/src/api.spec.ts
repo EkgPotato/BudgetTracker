@@ -110,4 +110,24 @@ describe('session persistence', () => {
     expect(session.user?.email).toBe('user@example.test')
     expect(keys.every(key => localStorage.getItem(key) !== null)).toBe(true)
   })
+
+  it('notifies about a wallet scoped 404 without expiring the session', async () => {
+    const { api, session, onWalletAccessLost } = await import('./api')
+    session.save({ accessToken: 'token', user: { id: '1', email: 'user@example.test', isAdmin: false } })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 404 })))
+    const accessLost = vi.fn()
+    onWalletAccessLost(accessLost)
+
+    await expect(api.accounts('wallet-1')).rejects.toMatchObject({ status: 404 })
+    expect(accessLost).toHaveBeenCalledWith('wallet-1')
+    expect(session.token).toBe('token')
+  })
+
+  it('redeems an invitation via POST without including its token in the request URL', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{"budgetSpaceId":"wallet-1"}')))
+    const { api } = await import('./api')
+
+    await expect(api.acceptInvite('test-token')).resolves.toEqual({ budgetSpaceId: 'wallet-1' })
+    expect(fetch).toHaveBeenCalledWith('/api/budget-spaces/invitations/accept', expect.objectContaining({ method: 'POST', body: '{"token":"test-token"}' }))
+  })
 })

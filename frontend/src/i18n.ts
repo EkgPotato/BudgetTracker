@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { coreMessages } from './locales/core'
 import { financeMessages } from './locales/finance'
+import { sharingMessages } from './locales/sharing'
 
 export const supportedLocales = ['en', 'pl'] as const
 export type Locale = typeof supportedLocales[number]
@@ -16,6 +17,7 @@ export function registerTranslations(additions: Record<Locale, TranslationResour
 
 registerTranslations(coreMessages)
 registerTranslations(financeMessages)
+registerTranslations(sharingMessages)
 
 function savedLocale(): Locale {
   if (typeof window === 'undefined') return 'en'

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
-import { api, apiErrorMessage } from '@/api'
+import { computed, onMounted, ref } from 'vue'
+import { ApiError, api, apiErrorMessage } from '@/api'
 import ActionConfirmationDialog from '@/components/ActionConfirmationDialog.vue'
 import { useActionConfirmation } from '@/composables/useActionConfirmation'
 import RowActions from '@/components/RowActions.vue'
@@ -16,7 +16,7 @@ const busy = ref(false)
 const saved = ref('')
 const editing = ref<Category | null>(null)
 const { confirmation, confirmationOpen, requestConfirmation, confirmAction } = useActionConfirmation()
-const { activeId, setSpaces } = useBudgetSpace()
+const { activeId, isOwner, refresh } = useBudgetSpace()
 const form = ref({ name: '', description: '', appliesTo: 'expense' as TransactionKind, parentCategoryId: '' })
 const scoped = computed(() => categories.value.filter(category => category.budgetSpaceId === activeId.value && category.isActive !== false))
 const mainCategories = computed(() => scoped.value.filter(category => !category.parentCategoryId).sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, locale.value)))
@@ -31,15 +31,19 @@ function categoryActions(category: Category) {
     { label: t('finance.categories.delete'), run: () => remove(category), danger: true },
   ]
 }
-async function load(): Promise<void> { const [loadedCategories, spaces] = await Promise.all([api.categories(activeId.value), api.spaces()]); categories.value = loadedCategories; setSpaces(spaces) }
+async function load(): Promise<void> { categories.value = activeId.value ? await api.categories(activeId.value) : [] }
+function showWriteError(caught: unknown): void {
+  error.value = apiErrorMessage(caught, t('finance.categories.saveError'))
+  if (caught instanceof ApiError && caught.status === 404) void refresh().catch(() => undefined)
+}
 function reset(): void { editing.value = null; form.value = { name: '', description: '', appliesTo: 'expense', parentCategoryId: '' } }
 function edit(category: Category): void { editing.value = category; form.value = { name: category.name, description: category.description ?? '', appliesTo: category.appliesTo, parentCategoryId: category.parentCategoryId ?? '' } }
 async function save(): Promise<void> {
-  if (busy.value || !activeId.value) return
+  if (busy.value || !activeId.value || !isOwner.value) return
   error.value = ''; saved.value = ''; busy.value = true
   const request = { ...form.value, budgetSpaceId: activeId.value, parentCategoryId: form.value.parentCategoryId || null, sortOrder: editing.value?.sortOrder ?? categories.value.length }
   try { if (editing.value) await api.updateCategory(editing.value.id, request); else await api.createCategory(request); reset(); saved.value = t('operations.categorySaved'); await load() }
-  catch (caught: unknown) { error.value = apiErrorMessage(caught, t('finance.categories.saveError')) }
+  catch (caught: unknown) { showWriteError(caught) }
   finally { busy.value = false }
 }
 function remove(category: Category): void {
@@ -49,14 +53,14 @@ function remove(category: Category): void {
     subject: category.name,
     confirmLabel: t('finance.categories.delete'),
     async run() {
+      if (!isOwner.value) return
       busy.value = true
       try { await api.deleteCategory(category.id); await load() }
-      catch (caught: unknown) { error.value = apiErrorMessage(caught, t('finance.categories.saveError')) }
+      catch (caught: unknown) { showWriteError(caught) }
       finally { busy.value = false }
     },
   })
 }
-watch(activeId, () => { reset(); void load().catch(caught => { error.value = apiErrorMessage(caught, t('finance.categories.loadError')) }) })
 onMounted(() => { void load().catch(caught => { error.value = apiErrorMessage(caught, t('finance.categories.loadError')) }) })
 </script>
 
@@ -71,22 +75,23 @@ onMounted(() => { void load().catch(caught => { error.value = apiErrorMessage(ca
         <article v-for="category in mainCategories.filter(isVisible)" :key="category.id" class="category-group" :class="category.appliesTo">
           <div class="category-main">
             <div><strong>{{ category.name }}</strong><small>{{ category.appliesTo === 'expense' ? '− ' : '+ ' }}{{ category.appliesTo === 'expense' ? t('finance.categories.expense') : t('finance.categories.income') }}<template v-if="category.description"> · {{ category.description }}</template></small></div>
-            <RowActions :row-name="category.name" :actions="categoryActions(category)" />
+            <RowActions v-if="isOwner" :row-name="category.name" :actions="categoryActions(category)" :disabled="busy" />
           </div>
           <ul v-if="children(category.id).length">
             <li v-for="child in visibleChildren(category)" :key="child.id">
               <i>↳</i><span>{{ child.name }}<small v-if="child.description"> · {{ child.description }}</small></span>
-              <RowActions :row-name="child.name" :actions="categoryActions(child)" />
+              <RowActions v-if="isOwner" :row-name="child.name" :actions="categoryActions(child)" :disabled="busy" />
             </li>
           </ul>
         </article>
       </div>
       <p v-else class="empty">{{ t('finance.categories.noMatches') }}</p>
     </section>
-    <section class="panel"><h2>{{ editing ? t('finance.categories.edit') : t('finance.categories.addCategory') }}</h2><p class="muted">{{ t('finance.categories.parentHint') }}</p><form @submit.prevent="save"><label>{{ t('finance.categories.name') }}<el-input v-model.trim="form.name" required :placeholder="t('finance.categories.namePlaceholder')" /></label><label>{{ t('finance.categories.description') }}<el-input v-model.trim="form.description" :placeholder="t('finance.categories.descriptionPlaceholder')" /></label><label>{{ t('finance.categories.kind') }}<el-select v-model="form.appliesTo" @change="form.parentCategoryId=''"><el-option value="expense" :label="t('finance.categories.expense')" /><el-option value="income" :label="t('finance.categories.income')" /></el-select></label><label>{{ t('finance.categories.mainCategory') }}<el-select v-model="form.parentCategoryId" filterable><el-option value="" :label="t('finance.categories.noParent')" /><el-option v-for="category in parents" :key="category.id" :value="category.id" :label="category.name" /></el-select></label><div class="form-actions"><el-button v-if="editing" @click="reset">{{ t('finance.transactions.cancel') }}</el-button><el-button type="primary" native-type="submit" :loading="busy">{{ editing ? t('finance.categories.edit') : t('finance.categories.submit') }}</el-button></div></form></section>
+    <section v-if="isOwner" class="panel"><h2>{{ editing ? t('finance.categories.edit') : t('finance.categories.addCategory') }}</h2><p class="muted">{{ t('finance.categories.parentHint') }}</p><form @submit.prevent="save"><label>{{ t('finance.categories.name') }}<el-input v-model.trim="form.name" required :placeholder="t('finance.categories.namePlaceholder')" /></label><label>{{ t('finance.categories.description') }}<el-input v-model.trim="form.description" :placeholder="t('finance.categories.descriptionPlaceholder')" /></label><label>{{ t('finance.categories.kind') }}<el-select v-model="form.appliesTo" @change="form.parentCategoryId=''"><el-option value="expense" :label="t('finance.categories.expense')" /><el-option value="income" :label="t('finance.categories.income')" /></el-select></label><label>{{ t('finance.categories.mainCategory') }}<el-select v-model="form.parentCategoryId" filterable><el-option value="" :label="t('finance.categories.noParent')" /><el-option v-for="category in parents" :key="category.id" :value="category.id" :label="category.name" /></el-select></label><div class="form-actions"><el-button v-if="editing" @click="reset">{{ t('finance.transactions.cancel') }}</el-button><el-button type="primary" native-type="submit" :loading="busy">{{ editing ? t('finance.categories.edit') : t('finance.categories.submit') }}</el-button></div></form></section>
+    <p v-else class="muted">{{ t('sharing.ownerOnlyCategories') }}</p>
   </div></div>
   <ActionConfirmationDialog
-    v-if="confirmation"
+    v-if="isOwner && confirmation"
     v-model="confirmationOpen"
     :action="confirmation"
     @confirm="confirmAction"

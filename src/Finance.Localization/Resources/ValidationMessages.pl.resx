@@ -44,4 +44,20 @@
   <data name="SmtpTimeoutInvalid" xml:space="preserve"><value>Limit czasu SMTP musi być dodatni.</value></data>
   <data name="ConfirmationEmailSubject" xml:space="preserve"><value>Potwierdź konto Grosik</value></data>
   <data name="ConfirmationEmailBody" xml:space="preserve"><value>Potwierdź adres e-mail, otwierając link: {0}</value></data>
+  <data name="BudgetSharingNotFound" xml:space="preserve"><value>Ten portfel jest niedostępny.</value></data>
+  <data name="BudgetSharingOwnerRequired" xml:space="preserve"><value>Tylko właściciel portfela może zarządzać dostępem.</value></data>
+  <data name="BudgetSharingMemberNotFound" xml:space="preserve"><value>Ta osoba nie jest członkiem tego portfela.</value></data>
+  <data name="BudgetSharingLastOwner" xml:space="preserve"><value>Portfel musi mieć co najmniej jednego właściciela.</value></data>
+  <data name="BudgetSharingInvalidRole" xml:space="preserve"><value>Wybierz rolę właściciela lub edytującego.</value></data>
+  <data name="BudgetInvitationInvalidEmail" xml:space="preserve"><value>Wpisz prawidłowy adres e-mail.</value></data>
+  <data name="BudgetInvitationAlreadyMember" xml:space="preserve"><value>Ta osoba ma już dostęp do portfela.</value></data>
+  <data name="BudgetInvitationAlreadyPending" xml:space="preserve"><value>Zaproszenie na ten adres już istnieje. Możesz je ponowić.</value></data>
+  <data name="BudgetInvitationInvalidToken" xml:space="preserve"><value>Link do zaproszenia jest nieprawidłowy.</value></data>
+  <data name="BudgetInvitationNotFound" xml:space="preserve"><value>Nie znaleziono tego zaproszenia.</value></data>
+  <data name="BudgetInvitationWrongEmail" xml:space="preserve"><value>Zaloguj się przy użyciu potwierdzonego adresu e-mail, na który wysłano zaproszenie.</value></data>
+  <data name="BudgetInvitationClosed" xml:space="preserve"><value>To zaproszenie zostało już użyte lub anulowane.</value></data>
+  <data name="BudgetInvitationExpired" xml:space="preserve"><value>To zaproszenie wygasło. Poproś właściciela portfela o nowy link.</value></data>
+  <data name="BudgetInvitationSendFailed" xml:space="preserve"><value>Zapisano zaproszenie, ale wystąpił błąd wysyłki. Możesz ponowić wysyłkę.</value></data>
+  <data name="BudgetInvitationEmailSubject" xml:space="preserve"><value>Zaproszenie do portfela w Grosiku</value></data>
+  <data name="BudgetInvitationEmailBody" xml:space="preserve"><value>Masz zaproszenie do portfela „{0}” w Grosiku. Otwórz link w ciągu 7 dni i zaloguj się na adres e-mail, na który wysłano zaproszenie: {1}</value></data>
 </root>

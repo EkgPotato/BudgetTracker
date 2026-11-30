@@ -39,6 +39,7 @@ public static class TestDataSeeder
             throw new InvalidOperationException(ValidationMessages.Get("DemoUserCreationFailed"));
 
         var space = new BudgetSpace { Name = "Home budget", OwnerId = user.Id };
+        space.Members.Add(new BudgetSpaceMember { BudgetSpaceId = space.Id, UserId = user.Id, Role = BudgetSpaceRole.Owner });
         var personalAccount = new Account { BudgetSpace = space, Name = "Personal account", Type = AccountType.Bank };
         var savingsAccount = new Account { BudgetSpace = space, Name = "Savings", Type = AccountType.Savings };
 

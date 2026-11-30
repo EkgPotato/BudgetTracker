@@ -104,6 +104,10 @@ The database is initialized by the migration in `src/Finance.Infrastructure/Data
 dotnet ef database update --project src/Finance.Infrastructure --startup-project src/Finance.Api
 ```
 
+Apply the wallet sharing migration before deploying the updated API. It gives each existing wallet owner an owner membership, and existing wallets remain private. Deploy the frontend and API together because transaction updates and deletions now require a version.
+
+Wallet invitations use the same SMTP configuration as email confirmation. Set `Mailpit__FrontendUrl` (or `FINANCE_FRONTEND_URL` with Docker Compose) to the public frontend address so recipients can open their invitation.
+
 ## Verification
 
 Run the backend test suite with:
