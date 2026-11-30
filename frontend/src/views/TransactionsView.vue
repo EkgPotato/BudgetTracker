@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ElMessageBox } from 'element-plus'
+import { ReceiptText } from '@lucide/vue'
 import { useRoute, useRouter } from 'vue-router'
+import ActionConfirmationDialog from '@/components/ActionConfirmationDialog.vue'
+import AppDialog from '@/components/AppDialog.vue'
+import RowActions from '@/components/RowActions.vue'
 import TransactionFilters from '@/components/transactions/TransactionFilters.vue'
 import { api, apiErrorMessage } from '@/api'
+import { useActionConfirmation } from '@/composables/useActionConfirmation'
 import { useTransactions } from '@/composables/useTransactions'
 import { localDateInputValue } from '@/date'
 import { t } from '@/i18n'
@@ -15,6 +19,7 @@ import '@/locales/operationMessages'
 
 const route = useRoute()
 const router = useRouter()
+const { confirmation, confirmationOpen, requestConfirmation, confirmAction } = useActionConfirmation()
 const isModalOpen = ref(false)
 const busy = ref(false)
 const error = ref('')
@@ -132,14 +137,21 @@ async function save(): Promise<void> {
   busy.value = false
 }
 
-async function remove(row: Transaction): Promise<void> {
+function remove(row: Transaction): void {
   if (row.kind !== 'income' && row.kind !== 'expense') return
-  try { await ElMessageBox.confirm(t('finance.transactions.deleteConfirm'), row.description || operationLabel(row.kind), { type: 'warning', confirmButtonText: t('finance.transactions.delete'), cancelButtonText: t('finance.transactions.cancel') }) }
-  catch { return }
-  loading.value = true; pageError.value = ''
-  try { await api.deleteTransaction(row.id); pageMessage.value = t('finance.transactions.deleted'); await refreshPage() }
-  catch (caught: unknown) { pageError.value = apiErrorMessage(caught, t('finance.transactions.saveError')) }
-  finally { loading.value = false }
+  requestConfirmation({
+    title: t('finance.transactions.deleteTitle'),
+    description: t('finance.transactions.deleteConfirm'),
+    subject: row.description || operationLabel(row.kind),
+    confirmLabel: t('finance.transactions.delete'),
+    async run() {
+      loading.value = true
+      pageError.value = ''
+      try { await api.deleteTransaction(row.id); pageMessage.value = t('finance.transactions.deleted'); await refreshPage() }
+      catch (caught: unknown) { pageError.value = apiErrorMessage(caught, t('finance.transactions.saveError')) }
+      finally { loading.value = false }
+    },
+  })
 }
 
 watch(() => route.query.add, value => {
@@ -187,31 +199,52 @@ onBeforeUnmount(() => {
         <el-table-column prop="accountName" :label="t('finance.transactions.account')" min-width="150" />
         <el-table-column prop="occurredOn" :label="t('finance.transactions.date')" min-width="120" />
         <el-table-column :label="t('finance.transactions.amount')" min-width="130" align="right"><template #default="{ row }"><strong :class="isDebit(row.kind) ? 'expense' : 'income'">{{ isDebit(row.kind) ? '−' : '+' }}{{ formatMoney(row.amount) }}</strong></template></el-table-column>
-        <el-table-column :label="t('finance.transactions.actions')" min-width="130" fixed="right"><template #default="{ row }"><template v-if="row.kind === 'income' || row.kind === 'expense'"><el-button text size="small" @click="openEdit(row)">{{ t('finance.transactions.edit') }}</el-button><el-button text type="danger" size="small" @click="remove(row)">{{ t('finance.transactions.delete') }}</el-button></template><span v-else class="muted">—</span></template></el-table-column>
+        <el-table-column :label="t('finance.transactions.actions')" width="96" align="center" fixed="right">
+          <template #default="{ row }">
+            <RowActions
+              v-if="row.kind === 'income' || row.kind === 'expense'"
+              :row-name="row.description || operationLabel(row.kind)"
+              :actions="[
+                { label: t('finance.transactions.edit'), run: () => openEdit(row) },
+                { label: t('finance.transactions.delete'), run: () => remove(row), danger: true },
+              ]"
+            />
+            <span v-else class="muted">—</span>
+          </template>
+        </el-table-column>
       </el-table>
       <el-pagination v-if="total > pageSize" v-model:current-page="page" :page-size="pageSize" :total="total" layout="prev, pager, next" />
     </section>
   </div>
 
-  <el-dialog v-model="isModalOpen" :title="editing ? t('finance.transactions.editTitle') : t('finance.transactions.modalTitle')" width="min(620px, 92vw)" :close-on-click-modal="!busy" :close-on-press-escape="!busy" :show-close="!busy" destroy-on-close>
-        <section class="transaction-modal">
-          <form novalidate @submit.prevent="save">
-            <label>{{ t('finance.transactions.kind') }}<el-select v-model="form.kind" @change="form.categoryId = availableCategories[0]?.id || ''"><el-option value="expense" :label="t('finance.transactions.expense')" /><el-option value="income" :label="t('finance.transactions.income')" /></el-select></label>
-            <div class="modal-two-columns"><label>{{ t('finance.transactions.account') }}<el-select v-model="form.accountId" filterable><el-option v-for="account in activeAccounts" :key="account.id" :value="account.id" :label="account.name" /></el-select></label><label>{{ t('finance.transactions.category') }}<el-select v-model="form.categoryId" filterable><el-option v-for="category in availableCategories" :key="category.id" :value="category.id" :label="`${category.parentCategoryId ? '↳ ' : ''}${category.name}`" /></el-select></label></div>
-            <div class="modal-two-columns"><label>{{ t('finance.transactions.amount') }}<el-input v-model.number="form.amount" step="0.01" type="number" inputmode="decimal" required /></label><label>{{ t('finance.transactions.date') }}<el-date-picker v-model="form.occurredOn" type="date" value-format="YYYY-MM-DD" format="DD/MM/YYYY" :clearable="false" style="width:100%" /></label></div>
-            <label>{{ t('finance.transactions.description') }}<el-input v-model.trim="form.description" :placeholder="t('finance.transactions.descriptionPlaceholder')" /></label>
-            <p v-if="error" class="notice">{{ error }}</p><p v-if="saved" class="success">{{ saved }}</p>
-            <footer><el-button :disabled="busy" @click="closeModal">{{ t('finance.transactions.cancel') }}</el-button><el-button type="primary" native-type="submit" :loading="busy">{{ busy ? t('finance.transactions.saving') : (editing ? t('finance.transactions.update') : t('finance.transactions.save')) }}</el-button></footer>
-          </form>
-        </section>
-  </el-dialog>
+  <AppDialog
+    v-model="isModalOpen"
+    :title="t(editing ? 'finance.transactions.editTitle' : 'finance.transactions.modalTitle')"
+    :description="t(editing ? 'finance.transactions.editDescription' : 'finance.transactions.modalDescription')"
+    :icon="ReceiptText"
+    :busy="busy"
+  >
+    <form class="app-dialog-form" novalidate @submit.prevent="save">
+      <label>{{ t('finance.transactions.kind') }}<el-select v-model="form.kind" @change="form.categoryId = availableCategories[0]?.id || ''"><el-option value="expense" :label="t('finance.transactions.expense')" /><el-option value="income" :label="t('finance.transactions.income')" /></el-select></label>
+      <div class="modal-two-columns"><label>{{ t('finance.transactions.account') }}<el-select v-model="form.accountId" filterable><el-option v-for="account in activeAccounts" :key="account.id" :value="account.id" :label="account.name" /></el-select></label><label>{{ t('finance.transactions.category') }}<el-select v-model="form.categoryId" filterable><el-option v-for="category in availableCategories" :key="category.id" :value="category.id" :label="`${category.parentCategoryId ? '↳ ' : ''}${category.name}`" /></el-select></label></div>
+      <div class="modal-two-columns"><label>{{ t('finance.transactions.amount') }}<el-input v-model.number="form.amount" step="0.01" type="number" inputmode="decimal" required /></label><label>{{ t('finance.transactions.date') }}<el-date-picker v-model="form.occurredOn" type="date" value-format="YYYY-MM-DD" format="DD/MM/YYYY" :clearable="false" style="width:100%" /></label></div>
+      <label>{{ t('finance.transactions.description') }}<el-input v-model.trim="form.description" :placeholder="t('finance.transactions.descriptionPlaceholder')" /></label>
+      <p v-if="error" class="notice" role="alert">{{ error }}</p>
+      <p v-if="saved" class="success">{{ saved }}</p>
+      <div class="app-dialog-actions">
+        <el-button :disabled="busy" @click="closeModal">{{ t('finance.transactions.cancel') }}</el-button>
+        <el-button type="primary" native-type="submit" :loading="busy">{{ busy ? t('finance.transactions.saving') : (editing ? t('finance.transactions.update') : t('finance.transactions.save')) }}</el-button>
+      </div>
+    </form>
+  </AppDialog>
+  <ActionConfirmationDialog
+    v-if="confirmation"
+    v-model="confirmationOpen"
+    :action="confirmation"
+    @confirm="confirmAction"
+  />
 </template>
 
 <style scoped>
-.transactions-page{display:grid;gap:22px}.transaction-hero{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:24px 26px;border:1px solid #e1e8fa;border-radius:20px;background:linear-gradient(135deg,#fff,#f5f8ff);box-shadow:0 12px 28px #1038ab0a}.section-kicker{margin:0 0 6px;color:#4d7cfe;font-size:11px;font-weight:800;letter-spacing:.12em}.transaction-hero h2,.panel h3,.transaction-modal h2{margin:0;color:#172a4d}.transaction-hero p:not(.section-kicker){margin:7px 0 0;color:#71809e;font-size:14px}.add-transaction,.primary-button{border:0;border-radius:12px;background:#1038ab;color:#fff;font:700 14px inherit;padding:13px 18px;box-shadow:0 9px 18px #1038ab2e;cursor:pointer;white-space:nowrap}.panel{border-radius:18px}.transaction-list{display:grid;gap:3px;padding:22px}.panel-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}.count-badge{border-radius:99px;padding:7px 10px;background:#edf2fc;color:#1038ab;font-size:12px;font-weight:700}.transaction-item{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:12px;padding:15px 0;border-bottom:1px solid #edf1fb}.transaction-item:last-of-type{border-bottom:0}.transaction-item>div{min-width:0}.transaction-item>div strong,.transaction-item small{display:block}.transaction-item small{margin-top:4px;color:#7b88a2;font-size:12px}.transaction-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:#e0eaff;color:#1038ab;font-weight:800}.transaction-icon.expense{background:#ffe8e3;color:#e55b48}.income{color:#0e8a63}.expense{color:#e55b48}.empty{margin:18px 0;color:#71809e}.modal-backdrop{position:fixed;z-index:20;inset:0;display:grid;place-items:center;padding:20px;background:#071b3bb8;backdrop-filter:blur(5px)}.transaction-modal{width:min(100%,620px);max-height:calc(100vh - 40px);overflow:auto;padding:28px;border-radius:22px;background:#fff;box-shadow:0 28px 70px #00143866}.transaction-modal header,.transaction-modal footer{display:flex;justify-content:space-between;align-items:center;gap:16px}.close-modal{display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:10px;background:#edf2fc;color:#172a4d;font-size:26px;line-height:1;cursor:pointer}.transaction-modal form{display:grid;gap:15px;margin-top:23px}.transaction-modal input,.transaction-modal select{width:100%}.modal-two-columns{display:grid;grid-template-columns:1fr 1fr;gap:14px}.transaction-modal footer{justify-content:flex-end;margin-top:8px}.secondary-button{border:1px solid #d6e0f5;border-radius:12px;background:#fff;color:#41516f;font:700 14px inherit;padding:12px 16px;cursor:pointer}.modal-enter-active,.modal-leave-active{transition:opacity .18s ease}.modal-enter-active .transaction-modal,.modal-leave-active .transaction-modal{transition:transform .18s ease}.modal-enter-from,.modal-leave-to{opacity:0}.modal-enter-from .transaction-modal,.modal-leave-to .transaction-modal{transform:translateY(14px) scale(.98)}@media(max-width:800px){.transaction-hero{align-items:flex-start;flex-direction:column;padding:21px}.transaction-hero h2{font-size:25px}.add-transaction{width:100%}.transaction-list{padding:18px}.modal-two-columns{grid-template-columns:1fr}.transaction-modal{padding:22px 18px}.transaction-modal footer{display:grid;grid-template-columns:1fr 1fr}.transaction-modal footer button{width:100%}}@media(max-width:440px){.transaction-item{grid-template-columns:34px minmax(0,1fr);gap:10px}.transaction-item>strong{grid-column:2}.count-badge{font-size:11px}.modal-backdrop{padding:12px}.transaction-modal{max-height:calc(100vh - 24px)}}
-</style>
-
-<style scoped>
-.transaction-modal{width:100%;max-height:none;overflow:visible;padding:0;border-radius:0;box-shadow:none;background:transparent}
-.transaction-modal form{margin-top:0}
+.transactions-page{display:grid;gap:22px}.transaction-hero{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:24px 26px;border:1px solid #e1e8fa;border-radius:20px;background:linear-gradient(135deg,#fff,#f5f8ff);box-shadow:0 12px 28px #1038ab0a}.section-kicker{margin:0 0 6px;color:#4d7cfe;font-size:11px;font-weight:800;letter-spacing:.12em}.transaction-hero h2,.panel h3{margin:0;color:#172a4d}.transaction-hero p:not(.section-kicker){margin:7px 0 0;color:#71809e;font-size:14px}.add-transaction,.primary-button{border:0;border-radius:12px;background:#1038ab;color:#fff;font:700 14px inherit;padding:13px 18px;box-shadow:0 9px 18px #1038ab2e;cursor:pointer;white-space:nowrap}.panel{border-radius:18px}.transaction-list{display:grid;gap:3px;padding:22px}.panel-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}.count-badge{border-radius:99px;padding:7px 10px;background:#edf2fc;color:#1038ab;font-size:12px;font-weight:700}.transaction-item{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:12px;padding:15px 0;border-bottom:1px solid #edf1fb}.transaction-item:last-of-type{border-bottom:0}.transaction-item>div{min-width:0}.transaction-item>div strong,.transaction-item small{display:block}.transaction-item small{margin-top:4px;color:#7b88a2;font-size:12px}.transaction-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:#e0eaff;color:#1038ab;font-weight:800}.transaction-icon.expense{background:#ffe8e3;color:#e55b48}.income{color:#0e8a63}.expense{color:#e55b48}.empty{margin:18px 0;color:#71809e}.modal-two-columns{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:800px){.transaction-hero{align-items:flex-start;flex-direction:column;padding:21px}.transaction-hero h2{font-size:25px}.add-transaction{width:100%}.transaction-list{padding:18px}.modal-two-columns{grid-template-columns:1fr}}@media(max-width:440px){.transaction-item{grid-template-columns:34px minmax(0,1fr);gap:10px}.transaction-item>strong{grid-column:2}.count-badge{font-size:11px}}
 </style>

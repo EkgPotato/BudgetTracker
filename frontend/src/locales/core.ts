@@ -2,6 +2,7 @@ export const coreMessages = {
   en: {
     'auth.sessionExpired': 'Your session has expired. Please sign in again.', 'auth.passwordChangedSignIn': 'Password changed. Please sign in again.', 'auth.emailVerificationSent': 'We sent a confirmation link to your new email address. Confirm it, then sign in again.', 'auth.invalidCredentials': 'The email or password is incorrect, or the email has not been confirmed.',
     'nav.collapse': 'Collapse navigation', 'nav.expand': 'Expand navigation',
+    'app.rowActions': 'Actions for {name}',
     'theme.dark': 'Switch to dark mode', 'theme.light': 'Switch to light mode',
     'validation.required': 'This field is required.', 'validation.email': 'Enter a valid email address.', 'validation.tooShort': 'Enter at least {min} characters.', 'validation.invalid': 'Check this value.',
     'language.label': 'Language', 'language.english': 'English', 'language.polish': 'Polski',
@@ -15,6 +16,7 @@ export const coreMessages = {
   pl: {
     'auth.sessionExpired': 'Sesja wygasła. Zaloguj się ponownie.', 'auth.passwordChangedSignIn': 'Hasło zostało zmienione. Zaloguj się ponownie.', 'auth.emailVerificationSent': 'Wysłaliśmy link potwierdzający na nowy adres e-mail. Potwierdź go, a następnie zaloguj się ponownie.', 'auth.invalidCredentials': 'Nieprawidłowy adres e-mail lub hasło albo adres e-mail nie został potwierdzony.',
     'nav.collapse': 'Zwiń nawigację', 'nav.expand': 'Rozwiń nawigację',
+    'app.rowActions': 'Działania dla: {name}',
     'theme.dark': 'Włącz tryb ciemny', 'theme.light': 'Włącz tryb jasny',
     'validation.required': 'To pole jest wymagane.', 'validation.email': 'Wpisz poprawny adres e-mail.', 'validation.tooShort': 'Wpisz co najmniej {min} znaków.', 'validation.invalid': 'Sprawdź poprawność tej wartości.',
     'language.label': 'Język', 'language.english': 'English', 'language.polish': 'Polski',

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { ElMessageBox } from 'element-plus'
 import { api, apiErrorMessage } from '@/api'
+import ActionConfirmationDialog from '@/components/ActionConfirmationDialog.vue'
+import { useActionConfirmation } from '@/composables/useActionConfirmation'
+import RowActions from '@/components/RowActions.vue'
 import { t } from '@/i18n'
 import { formatMoney } from '@/money'
 import { useBudgetSpace } from '@/budgetSpace'
@@ -14,6 +16,7 @@ const saved = ref('')
 const loading = ref(true)
 const busy = ref(false)
 const editingAccount = ref<Account | null>(null)
+const { confirmation, confirmationOpen, requestConfirmation, confirmAction } = useActionConfirmation()
 const { activeId, setSpaces } = useBudgetSpace()
 const form = ref<{ name: string; description: string; type: AccountType; openingBalance: number }>({ name: '', description: '', type: 'bank', openingBalance: 0 })
 const activeAccounts = computed(() => accounts.value.filter(account => account.budgetSpaceId === activeId.value && account.isActive !== false))
@@ -47,13 +50,20 @@ async function save(): Promise<void> {
   finally { busy.value = false }
 }
 
-async function archive(account: Account): Promise<void> {
-  try { await ElMessageBox.confirm(t('finance.accounts.archiveConfirm'), account.name, { confirmButtonText: t('finance.accounts.archive'), cancelButtonText: t('finance.transactions.cancel'), type: 'warning' }) }
-  catch { return }
-  busy.value = true; error.value = ''
-  try { await api.archiveAccount(account.id); await load(); window.dispatchEvent(new Event('grosik:accounts-changed')) }
-  catch (caught: unknown) { error.value = apiErrorMessage(caught, t('finance.accounts.createError')) }
-  finally { busy.value = false }
+function archive(account: Account): void {
+  requestConfirmation({
+    title: t('finance.accounts.archiveTitle'),
+    description: t('finance.accounts.archiveConfirm'),
+    subject: account.name,
+    confirmLabel: t('finance.accounts.archive'),
+    async run() {
+      busy.value = true
+      error.value = ''
+      try { await api.archiveAccount(account.id); await load(); window.dispatchEvent(new Event('grosik:accounts-changed')) }
+      catch (caught: unknown) { error.value = apiErrorMessage(caught, t('finance.accounts.createError')) }
+      finally { busy.value = false }
+    },
+  })
 }
 
 function openEdit(account: Account): void {
@@ -77,7 +87,19 @@ onMounted(() => { void load() })
       <div class="panel-title"><h2>{{ t('finance.accounts.activeAccounts') }}</h2><span>{{ t('finance.accounts.count', { count: activeAccounts.length }) }}</span></div>
       <p v-if="loading" class="muted">{{ t('finance.accounts.loading') }}</p>
       <template v-else>
-        <div v-for="account in activeAccounts" :key="account.id" class="account-row"><span class="account-icon">▣</span><span>{{ account.name }}<small>{{ accountTypeLabel(account.type) }}<template v-if="account.description"> · {{ account.description }}</template></small></span><strong>{{ formatMoney(account.balance) }}</strong><div class="account-actions"><el-button text size="small" :disabled="busy" @click="openEdit(account)">{{ t('finance.accounts.edit') }}</el-button><el-button text type="danger" size="small" :disabled="busy" @click="archive(account)">{{ t('finance.accounts.archive') }}</el-button></div></div>
+        <div v-for="account in activeAccounts" :key="account.id" class="account-row">
+          <span class="account-icon">▣</span>
+          <span>{{ account.name }}<small>{{ accountTypeLabel(account.type) }}<template v-if="account.description"> · {{ account.description }}</template></small></span>
+          <strong>{{ formatMoney(account.balance) }}</strong>
+          <RowActions
+            :row-name="account.name"
+            :disabled="busy"
+            :actions="[
+              { label: t('finance.accounts.edit'), run: () => openEdit(account) },
+              { label: t('finance.accounts.archive'), run: () => archive(account), danger: true },
+            ]"
+          />
+        </div>
         <p v-if="!activeAccounts.length && !error" class="empty">{{ t('finance.accounts.empty') }}</p>
         <div v-if="error" class="notice" role="alert">{{ error }} <el-button @click="load">{{ t('operations.retry') }}</el-button></div>
       </template>
@@ -92,6 +114,12 @@ onMounted(() => { void load() })
       <div class="account-form-actions"><el-button v-if="editingAccount" :disabled="busy" @click="cancelEdit">{{ t('finance.transactions.cancel') }}</el-button><el-button type="primary" native-type="submit" :disabled="busy || loading">{{ busy ? t('finance.accounts.saving') : (editingAccount ? t('finance.accounts.save') : t('finance.accounts.add')) }}</el-button></div>
     </form></section>
   </div><TransferView :key="activeId" :budget-space-id="activeId" @transferred="load" /></div>
+  <ActionConfirmationDialog
+    v-if="confirmation"
+    v-model="confirmationOpen"
+    :action="confirmation"
+    @confirm="confirmAction"
+  />
 </template>
 
-<style scoped>.accounts-page{display:grid;gap:24px}.account-row{grid-template-columns:auto minmax(0,1fr) auto auto}.account-actions{display:flex;gap:4px;align-items:center}.account-form-actions{display:flex;justify-content:flex-end;gap:8px}</style>
+<style scoped>.accounts-page{display:grid;gap:24px}.account-row{grid-template-columns:auto minmax(0,1fr) auto auto}.account-form-actions{display:flex;justify-content:flex-end;gap:8px}</style>
