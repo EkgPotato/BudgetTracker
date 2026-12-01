@@ -1,0 +1,127 @@
+<div id="rebranding-koncepcje" lang="pl">
+  <div class="viz-grid">
+    <div class="concept kwotnik">
+      <div class="brand-sample">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i></span>
+        <span>Kwotnik</span>
+      </div>
+      <div class="swatches text-small" aria-label="Paleta Kwotnika">
+        <span><i></i>#402964</span><span><i></i>#E8DFFB</span><span><i></i>#F7F5FA</span>
+      </div>
+    </div>
+    <div class="concept wspolna-pula">
+      <div class="brand-sample">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i></span>
+        <span>Wspólna Pula</span>
+      </div>
+      <div class="swatches text-small" aria-label="Paleta Wspólnej Puli">
+        <span><i></i>#163B31</span><span><i></i>#C7E9D1</span><span><i></i>#F5F7EF</span>
+      </div>
+    </div>
+    <div class="concept domosaldo">
+      <div class="brand-sample">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i></span>
+        <span>Domosaldo</span>
+      </div>
+      <div class="swatches text-small" aria-label="Paleta Domosaldo">
+        <span><i></i>#26344D</span><span><i></i>#C46B4D</span><span><i></i>#FBF4EB</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  #rebranding-koncepcje .viz-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+  }
+  #rebranding-koncepcje .concept {
+    display: grid;
+    gap: 0.65rem;
+    min-width: 0;
+    margin: 0;
+  }
+  #rebranding-koncepcje .kwotnik {
+    --brand-ink: #402964;
+    --brand-accent: #e8dffb;
+    --brand-paper: #f7f5fa;
+    font-family: "Segoe UI", sans-serif;
+  }
+  #rebranding-koncepcje .wspolna-pula {
+    --brand-ink: #163b31;
+    --brand-accent: #c7e9d1;
+    --brand-paper: #f5f7ef;
+    font-family: system-ui, sans-serif;
+  }
+  #rebranding-koncepcje .domosaldo {
+    --brand-ink: #26344d;
+    --brand-accent: #c46b4d;
+    --brand-paper: #fbf4eb;
+    font-family: "Segoe UI", sans-serif;
+  }
+  #rebranding-koncepcje .brand-sample {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+    min-height: 6rem;
+    padding: 0.65rem;
+    background: var(--brand-paper);
+    color: var(--brand-ink);
+    font-weight: 500;
+  }
+  #rebranding-koncepcje .brand-mark {
+    position: relative;
+    display: inline-block;
+    flex: 0 0 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.58rem;
+    background: var(--brand-ink);
+  }
+  #rebranding-koncepcje .brand-mark i {
+    position: absolute;
+    inset: 20%;
+    background: var(--brand-accent);
+  }
+  #rebranding-koncepcje .kwotnik .brand-mark i:first-child {
+    clip-path: polygon(8% 5%, 31% 5%, 31% 95%, 8% 95%);
+  }
+  #rebranding-koncepcje .kwotnik .brand-mark i:last-child {
+    clip-path: polygon(72% 5%, 100% 5%, 62% 47%, 100% 95%, 71% 95%, 36% 49%);
+  }
+  #rebranding-koncepcje .wspolna-pula .brand-mark i {
+    inset: 30% 42% 30% 19%;
+    border-radius: 50%;
+  }
+  #rebranding-koncepcje .wspolna-pula .brand-mark i:last-child {
+    inset: 30% 19% 30% 42%;
+    background: color-mix(in srgb, var(--brand-accent) 70%, transparent);
+  }
+  #rebranding-koncepcje .domosaldo .brand-mark i:first-child {
+    clip-path: polygon(0 41%, 50% 0, 100% 41%, 86% 54%, 50% 25%, 14% 54%);
+  }
+  #rebranding-koncepcje .domosaldo .brand-mark i:last-child {
+    background: var(--brand-paper);
+    clip-path: polygon(18% 63%, 82% 63%, 82% 76%, 18% 76%, 18% 85%, 82% 85%, 82% 98%, 18% 98%);
+  }
+  #rebranding-koncepcje .swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.65rem;
+    color: var(--foreground);
+  }
+  #rebranding-koncepcje .swatches span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  #rebranding-koncepcje .swatches i {
+    display: inline-block;
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--brand-ink);
+  }
+  #rebranding-koncepcje .swatches span:nth-child(2) i { background: var(--brand-accent); }
+  #rebranding-koncepcje .swatches span:nth-child(3) i { background: var(--brand-paper); }
+</style>

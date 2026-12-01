@@ -1,6 +1,6 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
-COPY ["Grosik.slnx", "./"]
+COPY ["Podlicz.slnx", "./"]
 COPY ["src/Finance.Api/Finance.Api.csproj", "src/Finance.Api/"]
 COPY ["src/Finance.Domain/Finance.Domain.csproj", "src/Finance.Domain/"]
 COPY ["src/Finance.Infrastructure/Finance.Infrastructure.csproj", "src/Finance.Infrastructure/"]

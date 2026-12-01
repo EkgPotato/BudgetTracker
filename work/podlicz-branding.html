@@ -1,0 +1,179 @@
+<div id="podlicz-branding" lang="pl">
+  <div class="viz-grid">
+    <section class="concept sum" aria-labelledby="podlicz-sum-title">
+      <h3 id="podlicz-sum-title">Kreska pod sumą</h3>
+      <div class="brand-preview">
+        <div class="lockup">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="wordmark">podlicz</span>
+        </div>
+        <div class="favicon text-small">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>16 px</span>
+        </div>
+      </div>
+      <div class="palette text-small" role="group" aria-label="Paleta koloru sosny, mięty i kremu">
+        <span>#163D35</span><span>#C7EDD8</span><span>#F7F5EE</span>
+      </div>
+    </section>
+
+    <section class="concept monogram" aria-labelledby="podlicz-monogram-title">
+      <h3 id="podlicz-monogram-title">Monogram P</h3>
+      <div class="brand-preview">
+        <div class="lockup">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="wordmark">podlicz</span>
+        </div>
+        <div class="favicon text-small">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>16 px</span>
+        </div>
+      </div>
+      <div class="palette text-small" role="group" aria-label="Paleta granatu, brzoskwini i piasku">
+        <span>#27334D</span><span>#F2BE9D</span><span>#F8F1E8</span>
+      </div>
+    </section>
+
+    <section class="concept chart" aria-labelledby="podlicz-chart-title">
+      <h3 id="podlicz-chart-title">Trzy słupki</h3>
+      <div class="brand-preview">
+        <div class="lockup">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="wordmark">podlicz</span>
+        </div>
+        <div class="favicon text-small">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>16 px</span>
+        </div>
+      </div>
+      <div class="palette text-small" role="group" aria-label="Paleta śliwki, lawendy i chłodnej bieli">
+        <span>#3C2759</span><span>#D9CBFA</span><span>#F6F2FC</span>
+      </div>
+    </section>
+  </div>
+</div>
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@500&display=swap');
+
+  #podlicz-branding .viz-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+  }
+  #podlicz-branding .concept {
+    display: grid;
+    min-width: 0;
+    gap: 0.6rem;
+  }
+  #podlicz-branding .sum {
+    --brand-ink: #163d35;
+    --brand-accent: #c7edd8;
+    --brand-paper: #f7f5ee;
+  }
+  #podlicz-branding .monogram {
+    --brand-ink: #27334d;
+    --brand-accent: #f2be9d;
+    --brand-paper: #f8f1e8;
+  }
+  #podlicz-branding .chart {
+    --brand-ink: #3c2759;
+    --brand-accent: #d9cbfa;
+    --brand-paper: #f6f2fc;
+  }
+  #podlicz-branding .brand-preview {
+    display: grid;
+    gap: 1.1rem;
+    padding: 1rem;
+    color: var(--brand-ink);
+    background: var(--brand-paper);
+  }
+  #podlicz-branding .lockup {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 3.75rem;
+  }
+  #podlicz-branding .wordmark {
+    display: inline-block;
+    margin-inline-end: 2ch;
+    font-family: Manrope, "Segoe UI", sans-serif;
+    font-weight: 500;
+    letter-spacing: -0.055em;
+    transform: scale(1.7);
+    transform-origin: left center;
+  }
+  #podlicz-branding .mark {
+    position: relative;
+    display: inline-block;
+    flex-shrink: 0;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 23%;
+    background: var(--brand-ink);
+  }
+  #podlicz-branding .mark i {
+    position: absolute;
+    box-sizing: border-box;
+    background: var(--brand-accent);
+  }
+  #podlicz-branding .sum .mark i {
+    right: 24%;
+    width: 32%;
+    height: 10%;
+    border-radius: 2px;
+  }
+  #podlicz-branding .sum .mark i:nth-child(1) { top: 24%; }
+  #podlicz-branding .sum .mark i:nth-child(2) { top: 43%; width: 45%; }
+  #podlicz-branding .sum .mark i:nth-child(3) { top: 64%; width: 56%; height: 13%; }
+  #podlicz-branding .monogram .mark i:nth-child(1) {
+    inset: 20% 62% 20% 24%;
+  }
+  #podlicz-branding .monogram .mark i:nth-child(2) {
+    inset: 20% 25% 44% 34%;
+    border: solid var(--brand-accent);
+    border-width: max(1px, calc(var(--mark-size, 40px) * 0.12));
+    border-left: 0;
+    border-radius: 0 52% 52% 0;
+    background: transparent;
+  }
+  #podlicz-branding .monogram .mark i:nth-child(3) {
+    inset: 64% 24% 20% 60%;
+    border-radius: 50%;
+  }
+  #podlicz-branding .chart .mark i {
+    bottom: 23%;
+    width: 13%;
+    border-radius: 2px 2px 0 0;
+  }
+  #podlicz-branding .chart .mark i:nth-child(1) { left: 23%; height: 28%; }
+  #podlicz-branding .chart .mark i:nth-child(2) { left: 43%; height: 53%; }
+  #podlicz-branding .chart .mark i:nth-child(3) { left: 63%; height: 37%; }
+  #podlicz-branding .favicon {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.4rem;
+  }
+  #podlicz-branding .favicon .mark {
+    --mark-size: 16px;
+    width: var(--mark-size);
+    height: var(--mark-size);
+  }
+  #podlicz-branding .favicon .mark i { border-radius: 0.5px; }
+  #podlicz-branding .palette {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    min-width: 0;
+    color: var(--foreground);
+  }
+  #podlicz-branding .palette span { display: grid; gap: 0.27rem; }
+  #podlicz-branding .palette span::before {
+    height: 0.5rem;
+    border: solid var(--border);
+    border-width: 1px 0;
+    background: var(--brand-ink);
+    content: "";
+  }
+  #podlicz-branding .palette span:nth-child(2)::before { background: var(--brand-accent); }
+  #podlicz-branding .palette span:nth-child(3)::before { background: var(--brand-paper); }
+</style>

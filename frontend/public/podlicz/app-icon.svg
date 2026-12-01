@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-labelledby="podlicz-app-icon-title">
+  <title id="podlicz-app-icon-title">Podlicz</title>
+  <path fill="#EFF8FF" d="M0 0h100v100H0z"/>
+  <g transform="translate(16 16) scale(.68)" fill="#14365E">
+    <path d="M21 41h14v29H21z M65 31h14v39H65z M12 80h76v5H12z"/>
+    <path fill="#286FBC" d="M43 15h14v55H43z"/>
+  </g>
+</svg>

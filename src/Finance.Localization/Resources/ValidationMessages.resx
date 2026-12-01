@@ -42,7 +42,7 @@
   <data name="RevokedToken" xml:space="preserve"><value>Token has been revoked.</value></data>
   <data name="SmtpConfigurationInvalid" xml:space="preserve"><value>Configure the SMTP host and sender address.</value></data>
   <data name="SmtpTimeoutInvalid" xml:space="preserve"><value>SMTP timeout must be positive.</value></data>
-  <data name="ConfirmationEmailSubject" xml:space="preserve"><value>Confirm your Grosik account</value></data>
+  <data name="ConfirmationEmailSubject" xml:space="preserve"><value>Confirm your Podlicz account</value></data>
   <data name="ConfirmationEmailBody" xml:space="preserve"><value>Confirm your email address by opening this link: {0}</value></data>
   <data name="BudgetSharingNotFound" xml:space="preserve"><value>This wallet is unavailable.</value></data>
   <data name="BudgetSharingOwnerRequired" xml:space="preserve"><value>Only a wallet owner can manage access.</value></data>
@@ -58,6 +58,6 @@
   <data name="BudgetInvitationClosed" xml:space="preserve"><value>This invitation was already used or cancelled.</value></data>
   <data name="BudgetInvitationExpired" xml:space="preserve"><value>This invitation has expired. Ask a wallet owner to send a new link.</value></data>
   <data name="BudgetInvitationSendFailed" xml:space="preserve"><value>The invitation was saved, but the email could not be sent. You can resend it.</value></data>
-  <data name="BudgetInvitationEmailSubject" xml:space="preserve"><value>Invitation to a Grosik wallet</value></data>
-  <data name="BudgetInvitationEmailBody" xml:space="preserve"><value>You've been invited to the Grosik wallet “{0}”. Open this link within 7 days and sign in using the email address that received the invitation: {1}</value></data>
+  <data name="BudgetInvitationEmailSubject" xml:space="preserve"><value>Invitation to a Podlicz wallet</value></data>
+  <data name="BudgetInvitationEmailBody" xml:space="preserve"><value>You've been invited to the Podlicz wallet “{0}”. Open the link below within 7 days and sign in using the email address that received the invitation.&#10;&#10;{1}</value></data>
 </root>

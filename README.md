@@ -1,6 +1,6 @@
-# Grosik
+# Podlicz
 
-Grosik is a personal and household budgeting application. **Grosik** is the user-facing product name; the backend code uses the `Finance.*` namespace family.
+Podlicz is a personal and household budgeting application. The backend projects use the `Finance.*` namespace family.
 
 ## Architecture
 
@@ -12,6 +12,8 @@ Grosik is a personal and household budgeting application. **Grosik** is the user
 - `tests/Finance.Tests` — automated unit and integration tests.
 
 Controllers handle HTTP concerns, validators check request input, managers coordinate use cases and response mapping, and services perform persistence operations.
+
+The frontend groups pages, routes, and state by domain under `frontend/src/features`. App wiring lives in `frontend/src/app`, and reusable UI, utilities, and theme tokens live in `frontend/src/shared`. The layout follows the [Vue School feature-based architecture guide](https://vueschool.io/articles/vuejs-tutorials/how-to-structure-a-large-scale-vue-js-application/).
 
 ## Prerequisites
 
@@ -82,7 +84,7 @@ Test mode does not require SQL Server or Mailpit. Each application start creates
    npm run dev --prefix frontend
    ```
 
-4. Sign in with `demo@grosik.test` and the value configured in `Testing__DemoPassword`.
+4. Sign in with `demo@podlicz.test` and the value configured in `Testing__DemoPassword`.
 
 Test mode is enabled only when `ASPNETCORE_ENVIRONMENT` is `Testing`. All other environments require `ConnectionStrings:FinanceDb` to be configured.
 

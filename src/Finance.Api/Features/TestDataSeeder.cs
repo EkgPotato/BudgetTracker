@@ -10,7 +10,7 @@ namespace Finance.Api.Features;
 
 public static class TestDataSeeder
 {
-    public const string DemoEmail = "demo@grosik.test";
+    public const string DemoEmail = "demo@podlicz.test";
     public static async Task SeedAsync(
         IServiceProvider services,
         IConfiguration configuration,

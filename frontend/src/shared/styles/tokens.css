@@ -1,0 +1,104 @@
+:root {
+  color-scheme: light;
+  --font-family-base: Manrope, system-ui, sans-serif;
+
+  --color-page: #eff8ff;
+  --color-surface: #fff;
+  --color-overlay: var(--color-surface);
+  --color-text: #142942;
+  --color-muted: #465e77;
+  --color-border: #cbdae8;
+  --color-field: var(--color-surface);
+  --color-field-border: #627d97;
+  --color-disabled: #e7edf3;
+  --color-on-disabled: #50677e;
+
+  --color-action: #14365e;
+  --color-action-hover: #1c497b;
+  --color-on-action: #fff;
+  --color-link: #205f9d;
+  --color-focus: #286fbc;
+  --color-selected: #dcebfa;
+  --color-on-selected: var(--color-action);
+
+  --color-sidebar: var(--color-action);
+  --color-sidebar-text: #eaf3ff;
+  --color-sidebar-accent: #9bd6ff;
+  --color-sidebar-muted: #bfdaef;
+  --color-on-avatar: #0b233c;
+
+  --color-chart: var(--color-focus);
+  --color-chart-track: var(--color-selected);
+
+  --color-income: #176744;
+  --color-income-soft: #e5f6ed;
+  --color-expense: #99452b;
+  --color-expense-soft: #fff0e9;
+  --color-transfer: #6545a2;
+  --color-transfer-soft: #f1ebff;
+  --color-opening: #495f75;
+  --color-opening-soft: #e9eff6;
+  --color-success: var(--color-income);
+  --color-success-soft: var(--color-income-soft);
+  --color-error: #b4233e;
+  --color-error-soft: #fdedf1;
+  --color-on-danger: #fff;
+  --color-warning: #80501b;
+  --color-warning-soft: #fff3d7;
+  --color-info: var(--color-link);
+  --color-info-soft: #e8f3ff;
+
+  --color-shadow: #142942;
+  --shadow-panel: 0 10px 28px color-mix(in srgb, var(--color-shadow) 8%, transparent);
+  --shadow-dialog: 0 24px 60px color-mix(in srgb, var(--color-shadow) 20%, transparent);
+  --shadow-button: 0 6px 12px color-mix(in srgb, var(--color-shadow) 16%, transparent);
+  --color-sidebar-raised: color-mix(in srgb, var(--color-sidebar), var(--color-sidebar-text) 10%);
+  --color-sidebar-hover: color-mix(in srgb, var(--color-sidebar), var(--color-sidebar-accent) 20%);
+  --color-sidebar-border: color-mix(in srgb, var(--color-sidebar), var(--color-sidebar-text) 37%);
+}
+
+html.dark {
+  color-scheme: dark;
+
+  --color-page: #0b1119;
+  --color-surface: #142234;
+  --color-overlay: #1b2c41;
+  --color-text: #eaf3ff;
+  --color-muted: #a7bbd1;
+  --color-border: #314861;
+  --color-field: #101d2d;
+  --color-field-border: #7189a4;
+  --color-disabled: #202e40;
+  --color-on-disabled: #9aafc6;
+
+  --color-action: #9bd6ff;
+  --color-action-hover: #b6ddff;
+  --color-on-action: var(--color-on-avatar);
+  --color-link: var(--color-action);
+  --color-focus: #78b9fa;
+  --color-selected: #203955;
+  --color-on-selected: #baddff;
+
+  --color-sidebar: #0f1b2a;
+
+  --color-chart: #72b5fa;
+  --color-chart-track: #223952;
+
+  --color-income: #85e0b2;
+  --color-income-soft: #15352c;
+  --color-expense: #ffb6a0;
+  --color-expense-soft: #3b2421;
+  --color-transfer: #cab8ff;
+  --color-transfer-soft: #2d2647;
+  --color-opening: #b6c7d9;
+  --color-opening-soft: #263348;
+  --color-error: #ffa9bd;
+  --color-error-soft: #431f30;
+  --color-on-danger: #2d0d17;
+  --color-warning: #f6ce85;
+  --color-warning-soft: #382b1a;
+  --color-info: #a6cdff;
+  --color-info-soft: #1a3350;
+
+  --color-shadow: #000;
+}

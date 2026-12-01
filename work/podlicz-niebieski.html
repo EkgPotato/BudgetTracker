@@ -1,0 +1,139 @@
+<div id="podlicz-niebieski" lang="pl">
+  <div class="viz-grid">
+    <section class="concept ink" aria-labelledby="podlicz-ink-title">
+      <h3 id="podlicz-ink-title">Atrament i błękit</h3>
+      <div class="samples">
+        <div class="lockup" role="img" aria-label="Logo Podlicz na jasnym tle">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="wordmark" aria-hidden="true">podlicz</span>
+        </div>
+        <div class="inverse" role="img" aria-label="Logo Podlicz na ciemnym tle">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span aria-hidden="true">podlicz</span>
+        </div>
+      </div>
+      <div class="palette text-small"><span>#153B66</span><span>#9BD6FF</span><span>#F2F7FC</span></div>
+    </section>
+
+    <section class="concept cobalt" aria-labelledby="podlicz-cobalt-title">
+      <h3 id="podlicz-cobalt-title">Kobalt i lód</h3>
+      <div class="samples">
+        <div class="lockup" role="img" aria-label="Logo Podlicz na jasnym tle">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="wordmark" aria-hidden="true">podlicz</span>
+        </div>
+        <div class="inverse" role="img" aria-label="Logo Podlicz na ciemnym tle">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span aria-hidden="true">podlicz</span>
+        </div>
+      </div>
+      <div class="palette text-small"><span>#2547C4</span><span>#D7E7FF</span><span>#F2F5FF</span></div>
+    </section>
+
+    <section class="concept slate" aria-labelledby="podlicz-slate-title">
+      <h3 id="podlicz-slate-title">Stalowy błękit</h3>
+      <div class="samples">
+        <div class="lockup" role="img" aria-label="Logo Podlicz na jasnym tle">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="wordmark" aria-hidden="true">podlicz</span>
+        </div>
+        <div class="inverse" role="img" aria-label="Logo Podlicz na ciemnym tle">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span aria-hidden="true">podlicz</span>
+        </div>
+      </div>
+      <div class="palette text-small"><span>#2D4162</span><span>#C9D9F0</span><span>#F4F6FA</span></div>
+    </section>
+  </div>
+</div>
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@500&display=swap');
+
+  #podlicz-niebieski .viz-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+  }
+  #podlicz-niebieski .concept {
+    display: grid;
+    min-width: 0;
+    gap: 0.6rem;
+  }
+  #podlicz-niebieski .ink {
+    --brand-ink: #153b66;
+    --brand-accent: #9bd6ff;
+    --brand-paper: #f2f7fc;
+  }
+  #podlicz-niebieski .cobalt {
+    --brand-ink: #2547c4;
+    --brand-accent: #d7e7ff;
+    --brand-paper: #f2f5ff;
+  }
+  #podlicz-niebieski .slate {
+    --brand-ink: #2d4162;
+    --brand-accent: #c9d9f0;
+    --brand-paper: #f4f6fa;
+  }
+  #podlicz-niebieski .samples {
+    display: grid;
+    color: var(--brand-ink);
+    font-family: Manrope, "Segoe UI", sans-serif;
+    font-weight: 500;
+  }
+  #podlicz-niebieski .lockup,
+  #podlicz-niebieski .inverse {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 6rem;
+    padding: 0.5rem;
+    background: var(--brand-paper);
+  }
+  #podlicz-niebieski .wordmark {
+    margin-inline-end: 2ch;
+    letter-spacing: -0.055em;
+    transform: scale(1.7);
+    transform-origin: left center;
+  }
+  #podlicz-niebieski .inverse {
+    --mark-size: 1.25rem;
+    min-height: 2.85rem;
+    color: var(--brand-paper);
+    background: color-mix(in srgb, var(--brand-ink), #101a2b 82%);
+  }
+  #podlicz-niebieski .mark {
+    position: relative;
+    flex-shrink: 0;
+    width: var(--mark-size, 2.5rem);
+    height: var(--mark-size, 2.5rem);
+    border-radius: 23%;
+    background: var(--brand-ink);
+  }
+  #podlicz-niebieski .mark i {
+    position: absolute;
+    bottom: 23%;
+    width: 13%;
+    border-radius: 2px 2px 0 0;
+    background: var(--brand-accent);
+  }
+  #podlicz-niebieski .mark i:nth-child(1) { left: 23%; height: 28%; }
+  #podlicz-niebieski .mark i:nth-child(2) { left: 43%; height: 53%; }
+  #podlicz-niebieski .mark i:nth-child(3) { left: 63%; height: 37%; }
+  #podlicz-niebieski .inverse .mark { background: var(--brand-accent); }
+  #podlicz-niebieski .inverse .mark i { border-radius: 1px 1px 0 0; background: var(--brand-ink); }
+  #podlicz-niebieski .palette {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    color: var(--foreground);
+  }
+  #podlicz-niebieski .palette span { display: grid; gap: 0.27rem; }
+  #podlicz-niebieski .palette span::before {
+    height: 0.5rem;
+    border: solid var(--border);
+    border-width: 1px 0;
+    background: var(--brand-ink);
+    content: "";
+  }
+  #podlicz-niebieski .palette span:nth-child(2)::before { background: var(--brand-accent); }
+  #podlicz-niebieski .palette span:nth-child(3)::before { background: var(--brand-paper); }
+</style>

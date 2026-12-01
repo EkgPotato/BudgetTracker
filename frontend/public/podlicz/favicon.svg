@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" role="img" aria-labelledby="podlicz-favicon-title">
+  <title id="podlicz-favicon-title">Podlicz</title>
+  <style>
+    .paper{fill:#EFF8FF}.bars{fill:#14365E}.accent{fill:#286FBC}
+    @media(prefers-color-scheme:dark){.paper{fill:#0B1119}.bars{fill:#9BD6FF}.accent{fill:#D0E8FF}}
+  </style>
+  <rect class="paper" x="0" y="0" width="16" height="16" rx="3"/>
+  <path class="bars" d="M3 6h2v5H3z M11 5h2v6h-2z M2 12h12v2H2z"/>
+  <path class="accent" d="M7 3h2v8H7z"/>
+</svg>

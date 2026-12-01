@@ -1,24 +1,20 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import App from './App.vue'
-import { router } from './router'
-import { locale, setLocale } from './i18n'
-import { ElButton, ElConfigProvider, ElDatePicker, ElDialog, ElInput, ElInputNumber, ElLoading, ElOption, ElPagination, ElPopover, ElSelect, ElTable, ElTableColumn, ElTreeSelect } from 'element-plus'
+import App from '@/app/App.vue'
+import { router } from '@/app/router/index'
+import { locale, setLocale } from '@/shared/i18n/index'
 import 'element-plus/dist/index.css'
 import 'element-plus/theme-chalk/dark/css-vars.css'
-import { setTheme, theme } from './theme'
-import { installValidationMessages } from './validation'
-import './styles.css'
-import './responsive.css'
-import './shell.css'
-import './element-theme.css'
-import './dark.css'
+import { useThemeStore } from '@/app/stores/theme'
+import { installElementPlus } from '@/app/plugins/elementPlus'
+import { installValidationMessages } from '@/app/plugins/validation'
+import '@/shared/styles/index.css'
 
 setLocale(locale.value)
-setTheme(theme.value)
 installValidationMessages()
 
 const app = createApp(App)
-for (const component of [ElButton, ElConfigProvider, ElDatePicker, ElDialog, ElInput, ElInputNumber, ElOption, ElPagination, ElPopover, ElSelect, ElTable, ElTableColumn, ElTreeSelect]) app.use(component)
-app.directive('loading', ElLoading.directive)
-app.use(createPinia()).use(router).mount('#app')
+const pinia = createPinia()
+app.use(pinia)
+useThemeStore(pinia).applyTheme()
+app.use(installElementPlus).use(router).mount('#app')

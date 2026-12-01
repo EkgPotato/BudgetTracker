@@ -1,0 +1,175 @@
+<div id="podlicz-warianty-znaku" lang="pl">
+  <div class="viz-grid">
+    <section class="concept underline" aria-labelledby="podlicz-underline">
+      <h3 id="podlicz-underline">Linia pod sumą</h3>
+      <div class="preview">
+        <div class="lockup" role="img" aria-label="Logo Podlicz z trzema słupkami nad poziomą kreską">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="wordmark" aria-hidden="true">podlicz</span>
+        </div>
+        <div class="small-sample" role="img" aria-label="Znak w rozmiarze 20 pikseli">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="text-small" aria-hidden="true">20 px</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="concept open" aria-labelledby="podlicz-open">
+      <h3 id="podlicz-open">Słupki bez ramki</h3>
+      <div class="preview">
+        <div class="lockup" role="img" aria-label="Logo Podlicz z trzema obłymi słupkami bez ramki">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="wordmark" aria-hidden="true">podlicz</span>
+        </div>
+        <div class="small-sample" role="img" aria-label="Znak w rozmiarze 20 pikseli">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="text-small" aria-hidden="true">20 px</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="concept cutout" aria-labelledby="podlicz-cutout">
+      <h3 id="podlicz-cutout">Wycięcie</h3>
+      <div class="preview">
+        <div class="lockup" role="img" aria-label="Logo Podlicz z trzema słupkami wyciętymi w granatowym kwadracie">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="wordmark" aria-hidden="true">podlicz</span>
+        </div>
+        <div class="small-sample" role="img" aria-label="Znak w rozmiarze 20 pikseli">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="text-small" aria-hidden="true">20 px</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="concept slant" aria-labelledby="podlicz-slant">
+      <h3 id="podlicz-slant">Słupki pod skosem</h3>
+      <div class="preview">
+        <div class="lockup" role="img" aria-label="Logo Podlicz z trzema pochylonymi słupkami na niebieskim tle">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="wordmark" aria-hidden="true">podlicz</span>
+        </div>
+        <div class="small-sample" role="img" aria-label="Znak w rozmiarze 20 pikseli">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="text-small" aria-hidden="true">20 px</span>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@500&display=swap');
+
+  #podlicz-warianty-znaku .viz-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  }
+  #podlicz-warianty-znaku .concept {
+    display: grid;
+    gap: 0.6rem;
+    min-width: 0;
+  }
+  #podlicz-warianty-znaku .underline {
+    --ink: #14365e;
+    --paper: #eff8ff;
+    --accent: #286fbc;
+  }
+  #podlicz-warianty-znaku .open {
+    --ink: #222f6a;
+    --paper: #f1f3ff;
+    --accent: #425bd2;
+  }
+  #podlicz-warianty-znaku .cutout {
+    --ink: #173a53;
+    --paper: #ecf7fb;
+  }
+  #podlicz-warianty-znaku .slant {
+    --ink: #123378;
+    --paper: #edf4ff;
+    --accent: #bddeff;
+  }
+  #podlicz-warianty-znaku .preview {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: 7rem;
+    padding: 0.9rem 1rem;
+    color: var(--ink);
+    background: var(--paper);
+  }
+  #podlicz-warianty-znaku .lockup {
+    display: flex;
+    align-items: center;
+    align-self: center;
+    gap: 0.6rem;
+  }
+  #podlicz-warianty-znaku .wordmark {
+    margin-inline-end: 2ch;
+    font-family: Manrope, "Segoe UI", sans-serif;
+    font-weight: 500;
+    letter-spacing: -0.055em;
+    transform: scale(1.8);
+    transform-origin: left center;
+  }
+  #podlicz-warianty-znaku .mark {
+    position: relative;
+    display: inline-block;
+    flex-shrink: 0;
+    width: var(--mark-size, 2.75rem);
+    height: var(--mark-size, 2.75rem);
+  }
+  #podlicz-warianty-znaku .mark i {
+    position: absolute;
+    bottom: 20%;
+    width: 14%;
+    background: var(--ink);
+  }
+  #podlicz-warianty-znaku .mark i:nth-child(1) { left: 21%; height: 29%; }
+  #podlicz-warianty-znaku .mark i:nth-child(2) { left: 43%; height: 55%; }
+  #podlicz-warianty-znaku .mark i:nth-child(3) { left: 65%; height: 39%; }
+  #podlicz-warianty-znaku .underline .mark i { bottom: 24%; }
+  #podlicz-warianty-znaku .underline .mark i:nth-child(2) { background: var(--accent); }
+  #podlicz-warianty-znaku .underline .mark::after {
+    position: absolute;
+    inset: auto 12% 9%;
+    height: max(1px, 5%);
+    background: var(--ink);
+    content: "";
+  }
+  #podlicz-warianty-znaku .open .mark i {
+    bottom: 17%;
+    width: 19%;
+    border-radius: 999px;
+  }
+  #podlicz-warianty-znaku .open .mark i:nth-child(1) { left: 12%; height: 36%; }
+  #podlicz-warianty-znaku .open .mark i:nth-child(2) { left: 40%; height: 65%; background: var(--accent); }
+  #podlicz-warianty-znaku .open .mark i:nth-child(3) { left: 68%; height: 49%; }
+  #podlicz-warianty-znaku .cutout .mark,
+  #podlicz-warianty-znaku .slant .mark {
+    overflow: hidden;
+    border-radius: 23%;
+    background: var(--ink);
+  }
+  #podlicz-warianty-znaku .cutout .mark i {
+    bottom: 0;
+    border-radius: 2px 2px 0 0;
+    background: var(--paper);
+  }
+  #podlicz-warianty-znaku .cutout .mark i:nth-child(1) { height: 42%; }
+  #podlicz-warianty-znaku .cutout .mark i:nth-child(2) { height: 70%; }
+  #podlicz-warianty-znaku .cutout .mark i:nth-child(3) { height: 52%; }
+  #podlicz-warianty-znaku .slant .mark i {
+    border-radius: 1px;
+    background: var(--accent);
+    transform: skewX(-13deg);
+    transform-origin: bottom;
+  }
+  #podlicz-warianty-znaku .small-sample {
+    --mark-size: 20px;
+    display: grid;
+    justify-items: center;
+    gap: 0.2rem;
+    white-space: nowrap;
+  }
+</style>

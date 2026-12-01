@@ -1,0 +1,350 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import { ReceiptText } from '@lucide/vue'
+import { useRoute, useRouter } from 'vue-router'
+import ActionConfirmationDialog from '@/shared/ui/ActionConfirmationDialog.vue'
+import AppDialog from '@/shared/ui/AppDialog.vue'
+import RowActions from '@/shared/ui/RowActions.vue'
+import TransactionFilters from '../components/TransactionFilters.vue'
+import { ApiError, api, apiErrorMessage } from '@/shared/api/client'
+import { useActionConfirmation } from '@/shared/composables/useActionConfirmation'
+import { useTransactions } from '../composables/useTransactions'
+import { localDateInputValue } from '@/shared/lib/date'
+import { t } from '@/shared/i18n/index'
+import { formatMoney } from '@/shared/lib/money'
+import type { Transaction, TransactionKind } from '@/shared/api/types'
+import { operationClass, operationLabel, operationSign } from '@/shared/lib/operations'
+import { storeToRefs } from 'pinia'
+import { useBudgetSpace } from '@/features/wallet/stores/budgetSpace'
+import '@/shared/i18n/locales/operationMessages'
+
+const route = useRoute()
+const router = useRouter()
+const { confirmation, confirmationOpen, requestConfirmation, confirmAction } = useActionConfirmation()
+const isModalOpen = ref(false)
+const busy = ref(false)
+const error = ref('')
+const saved = ref('')
+const pageError = ref('')
+const pageMessage = ref('')
+const loading = ref(false)
+const editing = ref<Transaction | null>(null)
+const form = ref({ accountId: '', categoryId: '', kind: 'expense' as TransactionKind, amount: 0, occurredOn: localDateInputValue(), description: '' })
+
+const {
+  accounts,
+  categories,
+  filters,
+  datePreset,
+  filteredItems,
+  total,
+  page,
+  pageSize,
+  load,
+  loadPage: loadResults,
+  applyPreset,
+  resetFilters,
+} = useTransactions()
+const { activeId } = storeToRefs(useBudgetSpace())
+
+const activeAccounts = computed(() => accounts.value.filter(account => account.budgetSpaceId === activeId.value && account.isActive !== false))
+const activeCategories = computed(() => categories.value.filter(category => category.budgetSpaceId === activeId.value && category.isActive !== false))
+const availableCategories = computed(() => activeCategories.value.filter(category => category.appliesTo === form.value.kind))
+function parentCategoryName(row: { categoryId?: string | null; parentCategoryName?: string }): string {
+  if (row.parentCategoryName) return row.parentCategoryName
+  const category = categories.value.find(item => item.id === row.categoryId)
+  return category?.parentCategoryId ? categories.value.find(item => item.id === category.parentCategoryId)?.name ?? '' : ''
+}
+let initialized = false
+let resultsVersion = 0
+
+async function loadPage(): Promise<void> {
+  await load()
+  form.value.accountId ||= activeAccounts.value[0]?.id ?? ''
+  form.value.categoryId ||= availableCategories.value[0]?.id ?? ''
+}
+
+async function refreshPage(): Promise<void> {
+  loading.value = true
+  pageError.value = ''
+  try { await loadPage(); initialized = true } catch (caught: unknown) { pageError.value = apiErrorMessage(caught, t('finance.transactions.loadError')) }
+  finally { loading.value = false }
+}
+
+async function refreshResults(): Promise<void> {
+  const version = ++resultsVersion
+  loading.value = true
+  pageError.value = ''
+  try { await loadResults() } catch (caught: unknown) { if (version === resultsVersion) pageError.value = apiErrorMessage(caught, t('finance.transactions.loadError')) }
+  finally { if (version === resultsVersion) loading.value = false }
+}
+
+watch(filters, () => {
+  if (!initialized) return
+  if (page.value !== 1) page.value = 1
+  else void refreshResults()
+}, { deep: true, flush: 'post' })
+watch(page, () => { if (initialized) void refreshResults() })
+function openModal(): void {
+  error.value = ''
+  saved.value = ''
+  editing.value = null
+  form.value = {
+    accountId: activeAccounts.value[0]?.id ?? '',
+    categoryId: activeCategories.value.find(category => category.appliesTo === 'expense')?.id ?? '',
+    kind: 'expense', amount: 0, occurredOn: localDateInputValue(), description: '',
+  }
+  isModalOpen.value = true
+}
+
+function openEdit(row: Transaction): void {
+  if (row.kind !== 'income' && row.kind !== 'expense') return
+  editing.value = row
+  error.value = ''; saved.value = ''
+  form.value = { accountId: row.accountId, categoryId: row.categoryId ?? '', kind: row.kind, amount: row.amount, occurredOn: row.occurredOn, description: row.description ?? '' }
+  isModalOpen.value = true
+}
+
+function closeModal(): void {
+  if (!busy.value) isModalOpen.value = false
+}
+
+async function refreshAfterConflict(): Promise<void> {
+  isModalOpen.value = false
+  editing.value = null
+  pageMessage.value = ''
+  await refreshPage()
+  pageError.value = t(pageError.value ? 'sharing.transactionConflictRefreshFailed' : 'sharing.transactionConflict')
+}
+
+async function save(): Promise<void> {
+  if (busy.value) return
+  error.value = ''
+  saved.value = ''
+  if (!form.value.accountId || !form.value.categoryId) { error.value = t('finance.transactions.missingAccountOrCategory'); return }
+  if (!Number.isFinite(form.value.amount) || form.value.amount < 0.01) { error.value = t('finance.transactions.invalidAmount'); return }
+
+  busy.value = true
+  try {
+    if (editing.value) await api.updateTransaction(editing.value.id, { ...form.value, version: editing.value.version })
+    else await api.createTransaction(form.value)
+  } catch (caughtError: unknown) {
+    if (caughtError instanceof ApiError && editing.value && (caughtError.status === 409 || caughtError.status === 404))
+      await refreshAfterConflict()
+    else {
+      error.value = apiErrorMessage(caughtError, t('finance.transactions.saveError'))
+      if (caughtError instanceof ApiError && caughtError.status === 404) void refreshPage()
+    }
+    busy.value = false
+    return
+  }
+  if (!editing.value) { form.value.amount = 0; form.value.description = '' }
+  isModalOpen.value = false
+  pageMessage.value = editing.value ? t('finance.transactions.updated') : t('finance.transactions.saved')
+  editing.value = null
+  await refreshPage()
+  if (pageError.value) pageMessage.value = t('operations.refreshFailed')
+  busy.value = false
+}
+
+function remove(row: Transaction): void {
+  if (row.kind !== 'income' && row.kind !== 'expense') return
+  requestConfirmation({
+    title: t('finance.transactions.deleteTitle'),
+    description: t('finance.transactions.deleteConfirm'),
+    subject: row.description || operationLabel(row.kind),
+    confirmLabel: t('finance.transactions.delete'),
+    async run() {
+      loading.value = true
+      pageError.value = ''
+      try { await api.deleteTransaction(row.id, row.version); pageMessage.value = t('finance.transactions.deleted'); await refreshPage() }
+      catch (caught: unknown) {
+        if (caught instanceof ApiError && (caught.status === 409 || caught.status === 404)) await refreshAfterConflict()
+        else pageError.value = apiErrorMessage(caught, t('finance.transactions.saveError'))
+      }
+      finally { loading.value = false }
+    },
+  })
+}
+
+watch(() => route.query.add, value => {
+  if (value === '1') { openModal(); void router.replace('/transakcje') }
+})
+
+onMounted(() => {
+  applyPreset()
+  if (route.query.add === '1') { openModal(); void router.replace('/transakcje') }
+  void refreshPage()
+})
+</script>
+
+<template>
+  <div class="transactions-page">
+    <section class="transaction-hero">
+      <div><p class="section-kicker">{{ t('finance.transactions.kicker') }}</p><h2>{{ t('finance.transactions.title') }}</h2><p>{{ t('finance.transactions.subtitle') }}</p></div>
+    </section>
+
+    <p v-if="pageMessage" class="success" role="status">{{ pageMessage }}</p>
+    <div v-if="pageError" class="notice" role="alert">{{ pageError }} <el-button @click="refreshPage">{{ t('operations.retry') }}</el-button></div>
+
+    <TransactionFilters
+      :accounts="activeAccounts"
+      :categories="activeCategories"
+      :filters="filters"
+      :date-preset="datePreset"
+      @clear="resetFilters"
+      @update:date-preset="datePreset = $event"
+      @preset-changed="applyPreset"
+    />
+
+    <section class="panel transaction-list">
+      <div class="panel-head"><div><p class="section-kicker">{{ t('finance.transactions.historyKicker') }}</p><h3>{{ t('finance.transactions.listTitle') }}</h3></div><span class="count-badge">{{ t('finance.transactions.count', { count: total }) }}</span></div>
+      <el-table v-loading="loading" :data="filteredItems" :empty-text="pageError ? t('finance.transactions.loadError') : t('finance.transactions.empty')" style="width:100%">
+        <el-table-column :label="t('finance.transactions.description')" min-width="180"><template #default="{ row }">{{ row.description || operationLabel(row.kind) }}</template></el-table-column>
+        <el-table-column :label="t('finance.transactions.kind')" min-width="160"><template #default="{ row }">{{ operationLabel(row.kind) }}</template></el-table-column>
+        <el-table-column :label="t('finance.transactions.category')" min-width="150"><template #default="{ row }">{{ parentCategoryName(row) || (row.categoryName && !categories.find(item => item.id === row.categoryId)?.parentCategoryId ? row.categoryName : t('finance.transactions.noCategory')) }}</template></el-table-column>
+        <el-table-column :label="t('finance.transactions.subcategory')" min-width="150"><template #default="{ row }">{{ categories.find(item => item.id === row.categoryId)?.parentCategoryId ? row.categoryName : '—' }}</template></el-table-column>
+        <el-table-column prop="accountName" :label="t('finance.transactions.account')" min-width="150" />
+        <el-table-column prop="occurredOn" :label="t('finance.transactions.date')" min-width="120" />
+        <el-table-column :label="t('finance.transactions.amount')" min-width="130" align="right"><template #default="{ row }"><strong :class="operationClass(row.kind)">{{ operationSign(row.kind) }}{{ formatMoney(row.amount) }}</strong></template></el-table-column>
+        <el-table-column :label="t('finance.transactions.actions')" width="96" align="center" fixed="right">
+          <template #default="{ row }">
+            <RowActions
+              v-if="row.kind === 'income' || row.kind === 'expense'"
+              :row-name="row.description || operationLabel(row.kind)"
+              :actions="[
+                { label: t('finance.transactions.edit'), run: () => openEdit(row) },
+                { label: t('finance.transactions.delete'), run: () => remove(row), danger: true },
+              ]"
+            />
+            <span v-else class="muted">—</span>
+          </template>
+        </el-table-column>
+      </el-table>
+      <el-pagination v-if="total > pageSize" v-model:current-page="page" :page-size="pageSize" :total="total" layout="prev, pager, next" />
+    </section>
+  </div>
+
+  <AppDialog
+    v-model="isModalOpen"
+    :title="t(editing ? 'finance.transactions.editTitle' : 'finance.transactions.modalTitle')"
+    :description="t(editing ? 'finance.transactions.editDescription' : 'finance.transactions.modalDescription')"
+    :icon="ReceiptText"
+    :busy="busy"
+  >
+    <form class="app-dialog-form" novalidate @submit.prevent="save">
+      <label>{{ t('finance.transactions.kind') }}<el-select v-model="form.kind" @change="form.categoryId = availableCategories[0]?.id || ''"><el-option value="expense" :label="t('finance.transactions.expense')" /><el-option value="income" :label="t('finance.transactions.income')" /></el-select></label>
+      <div class="modal-two-columns"><label>{{ t('finance.transactions.account') }}<el-select v-model="form.accountId" filterable><el-option v-for="account in activeAccounts" :key="account.id" :value="account.id" :label="account.name" /></el-select></label><label>{{ t('finance.transactions.category') }}<el-select v-model="form.categoryId" filterable><el-option v-for="category in availableCategories" :key="category.id" :value="category.id" :label="`${category.parentCategoryId ? '↳ ' : ''}${category.name}`" /></el-select></label></div>
+      <div class="modal-two-columns"><label>{{ t('finance.transactions.amount') }}<el-input v-model.number="form.amount" step="0.01" type="number" inputmode="decimal" required /></label><label>{{ t('finance.transactions.date') }}<el-date-picker v-model="form.occurredOn" type="date" value-format="YYYY-MM-DD" format="DD/MM/YYYY" :clearable="false" style="width:100%" /></label></div>
+      <label>{{ t('finance.transactions.description') }}<el-input v-model.trim="form.description" :placeholder="t('finance.transactions.descriptionPlaceholder')" /></label>
+      <p v-if="error" class="notice" role="alert">{{ error }}</p>
+      <p v-if="saved" class="success">{{ saved }}</p>
+      <div class="app-dialog-actions">
+        <el-button :disabled="busy" @click="closeModal">{{ t('finance.transactions.cancel') }}</el-button>
+        <el-button type="primary" native-type="submit" :loading="busy">{{ busy ? t('finance.transactions.saving') : (editing ? t('finance.transactions.update') : t('finance.transactions.save')) }}</el-button>
+      </div>
+    </form>
+  </AppDialog>
+  <ActionConfirmationDialog
+    v-if="confirmation"
+    v-model="confirmationOpen"
+    :action="confirmation"
+    @confirm="confirmAction"
+  />
+</template>
+
+<style scoped>
+.transactions-page {
+  display: grid;
+  gap: 22px;
+}
+
+.transaction-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 24px 26px;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  background: linear-gradient(135deg,var(--color-surface),var(--color-page));
+  box-shadow: var(--shadow-panel);
+}
+
+.section-kicker {
+  margin: 0 0 6px;
+  color: var(--color-link);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+
+.transaction-hero h2, .panel h3 {
+  margin: 0;
+  color: var(--color-text);
+}
+
+.transaction-hero p:not(.section-kicker) {
+  margin: 7px 0 0;
+  color: var(--color-muted);
+  font-size: 14px;
+}
+
+.panel {
+  border-radius: 18px;
+}
+
+.transaction-list {
+  display: grid;
+  gap: 3px;
+  padding: 22px;
+}
+
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.count-badge {
+  border-radius: 99px;
+  padding: 7px 10px;
+  background: var(--color-selected);
+  color: var(--color-on-selected);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.modal-two-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+@media(max-width:800px) {
+  .transaction-hero {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 21px;
+  }
+
+  .transaction-hero h2 {
+    font-size: 25px;
+  }
+
+  .transaction-list {
+    padding: 18px;
+  }
+
+  .modal-two-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media(max-width:440px) {
+  .count-badge {
+    font-size: 11px;
+  }
+}
+</style>

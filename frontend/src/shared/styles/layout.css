@@ -1,0 +1,189 @@
+.app-shell { display: flex; min-height: 100vh; background: var(--color-page); }
+
+.sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  display: flex;
+  flex-direction: column;
+  width: 272px;
+  padding: 24px 16px 18px;
+  background: var(--color-sidebar);
+  color: var(--color-sidebar-text);
+}
+
+.sidebar :focus-visible { outline-color: var(--color-sidebar-accent); }
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 4px 10px 30px;
+  text-decoration: none;
+}
+
+.brand-lockup { display: block; width: 142px; height: auto; }
+.brand-mark { display: none; width: 36px; height: 36px; }
+.sidebar-collapsed .brand-lockup { display: none; }
+.sidebar-collapsed .brand-mark { display: block; }
+
+.auth-logo {
+  display: block;
+  width: min(190px, 100%);
+  height: auto;
+  margin: 0 auto 28px;
+}
+
+.nav-label {
+  padding: 0 12px 10px;
+  color: var(--color-sidebar-muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .16em;
+}
+
+.main-nav { display: grid; gap: 6px; }
+
+.main-nav a {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 46px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  color: var(--color-sidebar-muted);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background .18s ease, color .18s ease, transform .18s ease;
+}
+
+.main-nav a:hover {
+  background: var(--color-sidebar-hover);
+  color: var(--color-sidebar-text);
+  transform: translateX(2px);
+}
+
+.main-nav a.router-link-active {
+  background: var(--color-selected);
+  color: var(--color-on-selected);
+}
+
+.sidebar-account {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: 10px;
+  margin-top: auto;
+  padding: 16px 8px 0;
+  border-top: 1px solid var(--color-sidebar-border);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--color-sidebar-accent);
+  color: var(--color-on-avatar);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.account-details {
+  display: block;
+  min-width: 0;
+  padding-top: 1px;
+  text-decoration: none;
+}
+
+.account-details strong, .account-details small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-details strong { color: var(--color-sidebar-text); font-size: 12px; }
+.account-details small { margin-top: 3px; color: var(--color-sidebar-muted); font-size: 10px; }
+.account-details:hover strong { color: var(--color-sidebar-accent); }
+
+.logout-button {
+  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  border: 1px solid var(--color-sidebar-border);
+  border-radius: 10px;
+  background: var(--color-sidebar-raised);
+  color: var(--color-sidebar-text);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .18s ease;
+}
+
+.logout-button:hover { background: var(--color-sidebar-hover); }
+
+.app-shell main { flex: 1; min-width: 0; margin-left: 272px; padding: 36px clamp(24px, 5vw, 76px) 52px; }
+.app-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; }
+.app-header h1 { font-size: clamp(28px, 3vw, 36px); font-weight: 800; letter-spacing: -.045em; }
+.header-actions { display: flex; gap: 10px; align-items: center; }
+.icon-button { border: 0; background: transparent; color: var(--color-muted); font-size: 21px; }
+.eyebrow { display: none; }
+
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 17px; }
+
+.stats article, .panel {
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-panel);
+}
+
+.stats article { padding: 21px; }
+.stats span, .stats small { display: block; color: var(--color-muted); font-size: 12px; }
+.stats strong { display: block; margin: 10px 0 4px; font-size: 24px; }
+
+.grid { display: grid; gap: 18px; }
+.grid > * { min-width: 0; }
+.grid.two { grid-template-columns: 1fr 1fr; }
+.wide-first { grid-template-columns: 1.4fr .8fr; }
+.panel { padding: 22px; }
+.panel-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.panel-title > a { color: var(--color-link); font-size: 12px; font-weight: 700; }
+
+@media (max-width: 800px) {
+  .sidebar { width: 68px; padding: 19px 8px 14px; }
+  .brand { padding: 2px 7px 31px; }
+  .brand-lockup, .nav-label, .main-nav a span, .account-details, .logout-button span { display: none; }
+  .brand-mark { display: block; }
+  .main-nav a { justify-content: center; padding: 11px; }
+  .sidebar-account { display: block; padding: 15px 7px 0; text-align: center; }
+  .avatar { margin: auto; }
+  .logout-button { width: 36px; margin-top: 12px; }
+  .app-shell main { margin-left: 68px; padding: 26px 18px 42px; }
+  .app-header { align-items: flex-start; gap: 12px; margin-bottom: 26px; }
+  .app-header h1 { max-width: 55%; font-size: 28px; }
+  .header-actions .icon-button { display: none; }
+  .add-transaction-button { min-height: 44px; padding: 9px 12px; text-align: center; }
+  .stats, .grid.two, .wide-first { grid-template-columns: 1fr; }
+
+  .report-table, .report-table tbody, .report-table tr, .report-table td { display: block; }
+  .report-table thead { display: none; }
+  .report-table tr { padding: 12px 0; border-bottom: 1px solid var(--color-border); }
+  .report-table tr:last-child { border-bottom: 0; }
+  .report-table td { display: flex; justify-content: space-between; gap: 16px; padding: 5px 0; border: 0; text-align: right; }
+  .report-table td::before { content: attr(data-label); color: var(--color-muted); font-size: 12px; font-weight: 600; text-align: left; }
+  .report-table td.empty { display: block; text-align: left; }
+  .report-table td.empty::before { content: none; }
+}
+
+@media (max-width: 640px) {
+  .app-header { flex-direction: column; align-items: stretch; }
+  .app-header h1 { max-width: 100%; overflow-wrap: anywhere; }
+  .header-actions { flex-wrap: wrap; gap: 8px; }
+  .header-actions .language-selector { width: 120px; }
+  .header-actions .add-transaction-button { flex: 1 1 auto; }
+}

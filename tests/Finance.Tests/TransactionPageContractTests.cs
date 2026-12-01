@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Finance.Api.Features;
 using Xunit;
 
 namespace Finance.Tests;
@@ -19,7 +20,7 @@ public sealed class TransactionPageContractTests : IClassFixture<ApiContractTest
         using var client = factory.CreateClient();
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/transactions/page")).StatusCode);
 
-        var login = await client.PostAsJsonAsync("/api/auth/login", new { email = "demo@grosik.test", password = "IntegrationPass123!" });
+        var login = await client.PostAsJsonAsync("/api/auth/login", new { email = TestDataSeeder.DemoEmail, password = "IntegrationPass123!" });
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
         using var body = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", body.RootElement.GetProperty("accessToken").GetString());

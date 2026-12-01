@@ -1,0 +1,135 @@
+:root, html.dark {
+  --el-font-family: var(--font-family-base);
+  --el-border-radius-base: 7px;
+
+  --el-color-primary: var(--color-action);
+  --el-color-primary-light-3: var(--color-action-hover);
+  --el-color-primary-light-5: color-mix(in srgb, var(--color-action), var(--color-surface));
+  --el-color-primary-light-7: color-mix(in srgb, var(--color-action) 30%, var(--color-surface));
+  --el-color-primary-light-8: color-mix(in srgb, var(--color-action) 20%, var(--color-surface));
+  --el-color-primary-light-9: var(--color-selected);
+  --el-color-primary-dark-2: var(--color-link);
+
+  --el-color-success: var(--color-success);
+  --el-color-success-light-3: color-mix(in srgb, var(--color-success) 70%, var(--color-surface));
+  --el-color-success-light-5: color-mix(in srgb, var(--color-success), var(--color-surface));
+  --el-color-success-light-7: color-mix(in srgb, var(--color-success) 30%, var(--color-surface));
+  --el-color-success-light-8: color-mix(in srgb, var(--color-success) 20%, var(--color-surface));
+  --el-color-success-light-9: var(--color-success-soft);
+  --el-color-success-dark-2: var(--color-success);
+
+  --el-color-warning: var(--color-warning);
+  --el-color-warning-light-3: color-mix(in srgb, var(--color-warning) 70%, var(--color-surface));
+  --el-color-warning-light-5: color-mix(in srgb, var(--color-warning), var(--color-surface));
+  --el-color-warning-light-7: color-mix(in srgb, var(--color-warning) 30%, var(--color-surface));
+  --el-color-warning-light-8: color-mix(in srgb, var(--color-warning) 20%, var(--color-surface));
+  --el-color-warning-light-9: var(--color-warning-soft);
+  --el-color-warning-dark-2: var(--color-warning);
+
+  --el-color-danger: var(--color-error);
+  --el-color-danger-light-3: color-mix(in srgb, var(--color-error) 87%, var(--color-on-danger));
+  --el-color-danger-light-5: color-mix(in srgb, var(--color-error), var(--color-surface));
+  --el-color-danger-light-7: color-mix(in srgb, var(--color-error) 30%, var(--color-surface));
+  --el-color-danger-light-8: color-mix(in srgb, var(--color-error) 20%, var(--color-surface));
+  --el-color-danger-light-9: var(--color-error-soft);
+  --el-color-danger-dark-2: var(--color-error);
+  --el-color-error: var(--color-error);
+  --el-color-error-light-3: var(--el-color-danger-light-3);
+  --el-color-error-light-5: var(--el-color-danger-light-5);
+  --el-color-error-light-7: var(--el-color-danger-light-7);
+  --el-color-error-light-8: var(--el-color-danger-light-8);
+  --el-color-error-light-9: var(--color-error-soft);
+  --el-color-error-dark-2: var(--color-error);
+
+  --el-color-info: var(--color-info);
+  --el-color-info-light-3: color-mix(in srgb, var(--color-info) 70%, var(--color-surface));
+  --el-color-info-light-5: color-mix(in srgb, var(--color-info), var(--color-surface));
+  --el-color-info-light-7: color-mix(in srgb, var(--color-info) 30%, var(--color-surface));
+  --el-color-info-light-8: color-mix(in srgb, var(--color-info) 20%, var(--color-surface));
+  --el-color-info-light-9: var(--color-info-soft);
+  --el-color-info-dark-2: var(--color-info);
+
+  --el-bg-color: var(--color-surface);
+  --el-bg-color-page: var(--color-page);
+  --el-bg-color-overlay: var(--color-overlay);
+  --el-text-color-primary: var(--color-text);
+  --el-text-color-regular: var(--color-text);
+  --el-text-color-secondary: var(--color-muted);
+  --el-text-color-placeholder: var(--color-muted);
+  --el-text-color-disabled: var(--color-on-disabled);
+  --el-border-color: var(--color-border);
+  --el-border-color-light: var(--color-border);
+  --el-border-color-lighter: var(--color-border);
+  --el-border-color-extra-light: var(--color-border);
+  --el-border-color-dark: var(--color-field-border);
+  --el-border-color-darker: var(--color-field-border);
+  --el-border-color-hover: var(--color-focus);
+  --el-fill-color: var(--color-selected);
+  --el-fill-color-light: var(--color-selected);
+  --el-fill-color-lighter: var(--color-page);
+  --el-fill-color-extra-light: var(--color-page);
+  --el-fill-color-dark: var(--color-disabled);
+  --el-fill-color-darker: var(--color-disabled);
+  --el-fill-color-blank: var(--color-surface);
+  --el-disabled-bg-color: var(--color-disabled);
+  --el-disabled-text-color: var(--color-on-disabled);
+  --el-disabled-border-color: var(--color-border);
+  --el-box-shadow: var(--shadow-dialog);
+  --el-box-shadow-light: var(--shadow-panel);
+  --el-box-shadow-lighter: var(--shadow-panel);
+  --el-box-shadow-dark: var(--shadow-dialog);
+  --el-overlay-color-lighter: color-mix(in srgb, var(--color-shadow) 60%, transparent);
+}
+
+.el-button--primary:not(.is-plain, .is-text, .is-link) {
+  --el-button-text-color: var(--color-on-action);
+  --el-button-hover-text-color: var(--color-on-action);
+  --el-button-hover-bg-color: var(--color-action-hover);
+  --el-button-hover-border-color: var(--color-action-hover);
+  --el-button-active-text-color: var(--color-on-action);
+  --el-button-active-bg-color: var(--color-action);
+  --el-button-active-border-color: var(--color-action);
+}
+
+.el-button--danger:not(.is-plain, .is-text, .is-link) {
+  --el-button-text-color: var(--color-on-danger);
+  --el-button-hover-text-color: var(--color-on-danger);
+  --el-button-active-text-color: var(--color-on-danger);
+}
+
+.el-button.is-disabled {
+  --el-button-disabled-text-color: var(--color-on-disabled);
+  --el-button-disabled-bg-color: var(--color-disabled);
+  --el-button-disabled-border-color: var(--color-border);
+}
+
+:is(.el-input, .el-textarea, .el-date-editor, .el-select, .el-input-number, .el-tree-select) {
+  --el-fill-color-blank: var(--color-field);
+  --el-border-color: var(--color-field-border);
+  --el-border-color-hover: var(--color-focus);
+  --el-input-focus-border-color: var(--color-focus);
+  --el-select-input-focus-border-color: var(--color-focus);
+}
+
+.el-input__inner, .el-select__input, .el-date-editor .el-range-input {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.el-input__inner:focus, .el-select__input:focus, .el-date-editor .el-range-input:focus { outline: 0; }
+.el-select__wrapper, .el-input__wrapper { min-height: 44px; border-radius: 7px; }
+
+:is(.el-input__wrapper.is-focus, .el-select__wrapper.is-focused, .el-range-editor.is-active, .el-textarea__inner:focus) {
+  box-shadow: 0 0 0 2px var(--color-focus) inset;
+}
+
+.el-input:has(input[aria-invalid="true"]) .el-input__wrapper {
+  box-shadow: 0 0 0 2px var(--color-error) inset;
+}
+
+.el-loading-mask { background-color: color-mix(in srgb, var(--color-surface) 85%, transparent); }
+.el-dialog, .el-popper.is-light { background-color: var(--color-overlay); }
+.el-table { --el-table-row-hover-bg-color: var(--color-selected); }

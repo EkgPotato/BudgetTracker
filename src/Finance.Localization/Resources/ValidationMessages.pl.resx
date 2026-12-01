@@ -42,7 +42,7 @@
   <data name="RevokedToken" xml:space="preserve"><value>Token został unieważniony.</value></data>
   <data name="SmtpConfigurationInvalid" xml:space="preserve"><value>Skonfiguruj host SMTP oraz adres nadawcy.</value></data>
   <data name="SmtpTimeoutInvalid" xml:space="preserve"><value>Limit czasu SMTP musi być dodatni.</value></data>
-  <data name="ConfirmationEmailSubject" xml:space="preserve"><value>Potwierdź konto Grosik</value></data>
+  <data name="ConfirmationEmailSubject" xml:space="preserve"><value>Potwierdź konto w aplikacji Podlicz</value></data>
   <data name="ConfirmationEmailBody" xml:space="preserve"><value>Potwierdź adres e-mail, otwierając link: {0}</value></data>
   <data name="BudgetSharingNotFound" xml:space="preserve"><value>Ten portfel jest niedostępny.</value></data>
   <data name="BudgetSharingOwnerRequired" xml:space="preserve"><value>Tylko właściciel portfela może zarządzać dostępem.</value></data>
@@ -58,6 +58,6 @@
   <data name="BudgetInvitationClosed" xml:space="preserve"><value>To zaproszenie zostało już użyte lub anulowane.</value></data>
   <data name="BudgetInvitationExpired" xml:space="preserve"><value>To zaproszenie wygasło. Poproś właściciela portfela o nowy link.</value></data>
   <data name="BudgetInvitationSendFailed" xml:space="preserve"><value>Zapisano zaproszenie, ale wystąpił błąd wysyłki. Możesz ponowić wysyłkę.</value></data>
-  <data name="BudgetInvitationEmailSubject" xml:space="preserve"><value>Zaproszenie do portfela w Grosiku</value></data>
-  <data name="BudgetInvitationEmailBody" xml:space="preserve"><value>Masz zaproszenie do portfela „{0}” w Grosiku. Otwórz link w ciągu 7 dni i zaloguj się na adres e-mail, na który wysłano zaproszenie: {1}</value></data>
+  <data name="BudgetInvitationEmailSubject" xml:space="preserve"><value>Zaproszenie do portfela w aplikacji Podlicz</value></data>
+  <data name="BudgetInvitationEmailBody" xml:space="preserve"><value>Masz zaproszenie do portfela „{0}” w aplikacji Podlicz. Otwórz poniższy link w ciągu 7 dni i zaloguj się na adres e-mail, na który wysłano zaproszenie.&#10;&#10;{1}</value></data>
 </root>
