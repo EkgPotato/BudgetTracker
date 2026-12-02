@@ -4,10 +4,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Finance.Api.Contracts.Auth;
-using Finance.Api.Contracts.Finance;
-using Finance.Api.Managers;
-using Finance.Api.Services;
+using Finance.Api.Features.Transfers;
+using Finance.Api.Features.Auth;
+using Finance.Api.Features.Auth.Contracts;
+using Finance.Api.Features.Transactions;
 using Finance.Domain.Entities;
 using Finance.Domain.Enums;
 using Finance.Infrastructure.Data;
@@ -74,7 +74,8 @@ public sealed class SecurityAndTransferTests : IClassFixture<ApiContractTests.Te
     {
         using var scope = factory.Services.CreateScope();
         var database = scope.ServiceProvider.GetRequiredService<FinanceDbContext>();
-        var service = scope.ServiceProvider.GetRequiredService<IFinanceDataService>();
+        var transfers = scope.ServiceProvider.GetRequiredService<TransfersService>();
+        var transactions = scope.ServiceProvider.GetRequiredService<TransactionsService>();
         var owner = Guid.NewGuid().ToString();
         var outsider = Guid.NewGuid().ToString();
         var budget = BudgetSpaceFixture.Create(owner, "Budget");
@@ -84,13 +85,13 @@ public sealed class SecurityAndTransferTests : IClassFixture<ApiContractTests.Te
         await database.SaveChangesAsync();
 
         var request = new TransferRequest(source.Id, destination.Id, 12.34m, new DateOnly(2026, 1, 1), "Transfer");
-        Assert.Null(await service.CreateTransferAsync(outsider, request, CancellationToken.None));
-        Assert.NotNull(await service.CreateTransferAsync(owner, request, CancellationToken.None));
+        Assert.Null(await transfers.CreateTransferAsync(outsider, request, CancellationToken.None));
+        Assert.NotNull(await transfers.CreateTransferAsync(owner, request, CancellationToken.None));
 
-        var ownerRows = await service.GetTransactionsAsync(owner, CancellationToken.None);
+        var ownerRows = await transactions.GetTransactionResponsesAsync(owner, null, null, CancellationToken.None);
         Assert.Equal(2, ownerRows.Count);
         Assert.Contains(ownerRows, row => row.Kind == TransactionKind.TransferDebit && row.Amount == 12.34m);
         Assert.Contains(ownerRows, row => row.Kind == TransactionKind.TransferCredit && row.Amount == 12.34m);
-        Assert.Empty(await service.GetTransactionsAsync(outsider, CancellationToken.None));
+        Assert.Empty(await transactions.GetTransactionResponsesAsync(outsider, null, null, CancellationToken.None));
     }
 }

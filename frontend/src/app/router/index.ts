@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { accountsRoutes } from '@/features/accounts/routes'
 import { authRoutes } from '@/features/auth/routes'
+import { readEmailConfirmation } from '@/features/auth/lib/emailConfirmation'
 import { categoriesRoutes } from '@/features/categories/routes'
 import { dashboardRoutes } from '@/features/dashboard/routes'
 import { profileRoutes } from '@/features/profile/routes'
@@ -31,6 +32,7 @@ onSessionExpired(() => {
   }
 })
 router.beforeEach((to) => {
+  if (to.path === '/auth' && (readEmailConfirmation(to) || to.query.confirmation === 'done')) return true
   if (to.path === '/zaproszenie' && to.hash) {
     const token = new URLSearchParams(to.hash.slice(1)).get('token')
     if (token && token.length <= 512) rememberWalletInvitation(token)

@@ -3,7 +3,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Linq;
 using System.Security.Claims;
 using Finance.Api.Configuration;
-using Finance.Api.Managers;
+using Finance.Api.Features.Auth;
 using Finance.Infrastructure.Identity;
 using Microsoft.Extensions.Options;
 using Xunit;

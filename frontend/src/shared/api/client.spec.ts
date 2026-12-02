@@ -83,6 +83,17 @@ describe('session persistence', () => {
     expect(expired).not.toHaveBeenCalled()
   })
 
+  it('shows the localized detail from a Problem Details response', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      status: 409,
+      title: 'Conflict',
+      detail: 'Konto o tej nazwie już istnieje.',
+      code: 'AccountNameAlreadyExists',
+    }), { status: 409, headers: { 'Content-Type': 'application/problem+json' } })))
+
+    await expect(api.dashboard()).rejects.toMatchObject({ status: 409, message: 'Konto o tej nazwie już istnieje.' })
+  })
+
   it('sends the selected locale with API requests', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 200 })))
 

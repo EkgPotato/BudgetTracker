@@ -1,3 +1,6 @@
+using System.ComponentModel.DataAnnotations;
+using Finance.Localization;
+
 namespace Finance.Api.Validators;
 
 internal static class InputLimits
@@ -11,4 +14,7 @@ internal static class InputLimits
 
     public static bool IsValidName(string? name) =>
         !string.IsNullOrWhiteSpace(name) && name.Trim().Length <= NameLength;
+
+    public static ValidationResult Error(string field, string messageKey)
+        => new(ValidationMessages.Get(messageKey), [field]);
 }

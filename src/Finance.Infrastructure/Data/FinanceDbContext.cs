@@ -90,8 +90,13 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options)
                 .HasMaxLength(100)
                 .IsRequired();
             entity.Property(category => category.Description).HasMaxLength(500);
+            entity.HasIndex(category => new { category.BudgetSpaceId, category.AppliesTo, category.Name })
+                .HasDatabaseName("IX_Categories_Root_BudgetSpaceId_AppliesTo_Name")
+                .IsUnique()
+                .HasFilter("[ParentCategoryId] IS NULL");
             entity.HasIndex(category => new { category.BudgetSpaceId, category.ParentCategoryId, category.Name })
-                .IsUnique();
+                .IsUnique()
+                .HasFilter("[ParentCategoryId] IS NOT NULL");
             entity.HasOne(category => category.BudgetSpace)
                 .WithMany(space => space.Categories)
                 .HasForeignKey(category => category.BudgetSpaceId)

@@ -51,6 +51,7 @@ async function responseMessage(response: Response): Promise<string> {
         if (messages.length) return messages.join(' ')
       }
       if (typeof data.message === 'string') return data.message
+      if (typeof data.detail === 'string') return data.detail
       if (typeof data.title === 'string') return data.title
     }
   } catch { /* plain text is a supported fallback */ }
@@ -120,7 +121,7 @@ export const api = {
   reportRange: (from: string, to: string, budgetSpaceId?: string) => walletRead<DateRangeReport>(`/reports?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, budgetSpaceId),
   login: (email: string, password: string) => request<AuthResult>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
   register: (email: string, password: string) => request<void>('/auth/register', { method: 'POST', body: JSON.stringify({ email, password }) }),
-  confirmEmail: (userId: string, token: string) => request<void>('/auth/confirm-email', { method: 'POST', body: JSON.stringify({ userId, token }) }),
+  confirmEmail: (userId: string, token: string, newEmail?: string) => request<void>('/auth/confirm-email', { method: 'POST', body: JSON.stringify({ userId, token, newEmail }) }),
   completeOnboarding: (data: CompleteOnboardingRequest) => request<AuthUser>('/auth/onboarding', { method: 'POST', body: JSON.stringify(data) }),
   me: () => request<AuthUser>('/auth/me'),
   updateProfile: (displayName: string, onboardingCompleted: boolean) => request<AuthUser>('/auth/profile', { method: 'PUT', body: JSON.stringify({ displayName, onboardingCompleted }) }),

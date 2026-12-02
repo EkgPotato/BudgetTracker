@@ -5,10 +5,16 @@ using System.Security.Claims;
 using System.Globalization;
 using System.Threading.RateLimiting;
 using Finance.Api.Configuration;
+using Finance.Api.Errors;
 using Finance.Api.Features;
-using Finance.Api.Managers;
+using Finance.Api.Features.Accounts;
+using Finance.Api.Features.Auth;
+using Finance.Api.Features.BudgetSpaces;
+using Finance.Api.Features.Categories;
+using Finance.Api.Features.Reports;
+using Finance.Api.Features.Transactions;
+using Finance.Api.Features.Transfers;
 using Finance.Api.Services;
-using Finance.Api.Validators;
 using Finance.Infrastructure.Data;
 using Finance.Infrastructure.Identity;
 using Finance.Localization;
@@ -101,6 +107,8 @@ builder.Services.AddRateLimiter(options =>
         }));
 });
 builder.Services.AddLocalization();
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
@@ -111,10 +119,14 @@ builder.Services.AddScoped<BudgetSpaceSharingService>();
 builder.Services.AddScoped<IAuthManager, AuthManager>();
 builder.Services.AddScoped<IJwtTokenManager, JwtTokenManager>();
 builder.Services.AddScoped<IOnboardingService, OnboardingService>();
-builder.Services.AddScoped<IFinanceDataService, FinanceDataService>();
-builder.Services.AddScoped<IFinanceManager, FinanceManager>();
+builder.Services.AddScoped<BudgetSpaceAccess>();
+builder.Services.AddScoped<BudgetSpacesService>();
+builder.Services.AddScoped<AccountsService>();
+builder.Services.AddScoped<CategoriesService>();
+builder.Services.AddScoped<TransactionsService>();
+builder.Services.AddScoped<TransfersService>();
+builder.Services.AddScoped<ReportsService>();
 builder.Services.AddSingleton<AuthRequestValidator>();
-builder.Services.AddSingleton<FinanceRequestValidator>();
 builder.Services.AddCors(options =>
     options.AddDefaultPolicy(policy =>
         policy
@@ -137,6 +149,8 @@ var localizationOptions = new RequestLocalizationOptions
     ]
 };
 app.UseRequestLocalization(localizationOptions);
+app.UseExceptionHandler();
+app.UseStatusCodePages();
 if (app.Environment.IsEnvironment("Testing"))
     await TestDataSeeder.SeedAsync(app.Services, app.Configuration);
 app.UseCors();

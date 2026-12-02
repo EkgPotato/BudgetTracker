@@ -27,6 +27,7 @@
   <data name="DateRangeInvalid" xml:space="preserve"><value>Enter a valid date range.</value></data>
   <data name="ConfirmationEmailSent" xml:space="preserve"><value>We sent a confirmation link to the provided email address.</value></data>
   <data name="EmailConfirmed" xml:space="preserve"><value>Email address confirmed.</value></data>
+  <data name="EmailChanged" xml:space="preserve"><value>Your email address has been changed. Sign in with the new address.</value></data>
   <data name="ConfirmationLinkInvalid" xml:space="preserve"><value>The confirmation link is invalid or has expired.</value></data>
   <data name="ConfirmationEmailResent" xml:space="preserve"><value>If the account requires confirmation, we sent a new message.</value></data>
   <data name="EmailDeliveryFailed" xml:space="preserve"><value>We could not send the confirmation email. Please try again later.</value></data>
@@ -44,6 +45,8 @@
   <data name="SmtpTimeoutInvalid" xml:space="preserve"><value>SMTP timeout must be positive.</value></data>
   <data name="ConfirmationEmailSubject" xml:space="preserve"><value>Confirm your Podlicz account</value></data>
   <data name="ConfirmationEmailBody" xml:space="preserve"><value>Confirm your email address by opening this link: {0}</value></data>
+  <data name="ChangeEmailConfirmationSubject" xml:space="preserve"><value>Confirm your new email address in Podlicz</value></data>
+  <data name="ChangeEmailConfirmationBody" xml:space="preserve"><value>Confirm your new email address by opening this link: {0}</value></data>
   <data name="BudgetSharingNotFound" xml:space="preserve"><value>This wallet is unavailable.</value></data>
   <data name="BudgetSharingOwnerRequired" xml:space="preserve"><value>Only a wallet owner can manage access.</value></data>
   <data name="BudgetSharingMemberNotFound" xml:space="preserve"><value>This person is not a member of this wallet.</value></data>
@@ -60,4 +63,12 @@
   <data name="BudgetInvitationSendFailed" xml:space="preserve"><value>The invitation was saved, but the email could not be sent. You can resend it.</value></data>
   <data name="BudgetInvitationEmailSubject" xml:space="preserve"><value>Invitation to a Podlicz wallet</value></data>
   <data name="BudgetInvitationEmailBody" xml:space="preserve"><value>You've been invited to the Podlicz wallet “{0}”. Open the link below within 7 days and sign in using the email address that received the invitation.&#10;&#10;{1}</value></data>
+  <data name="AccountNameAlreadyExists" xml:space="preserve"><value>An account with this name already exists in this wallet.</value></data>
+  <data name="CategoryNameAlreadyExists" xml:space="preserve"><value>A category with this name already exists at this level.</value></data>
+  <data name="CategoryTypeConflict" xml:space="preserve"><value>This category has subcategories or transactions of a different type.</value></data>
+  <data name="CategoryConcurrentChange" xml:space="preserve"><value>The category was changed by another operation. Refresh and try again.</value></data>
+  <data name="CategoryInUse" xml:space="preserve"><value>A category with assigned transactions cannot be deleted.</value></data>
+  <data name="TransactionVersionConflict" xml:space="preserve"><value>The transaction has changed. Refresh and try again.</value></data>
+  <data name="TransactionVersionRequired" xml:space="preserve"><value>The transaction version is required.</value></data>
+  <data name="TransactionPageInvalid" xml:space="preserve"><value>Check the page size, offset, transaction types and date range.</value></data>
 </root>

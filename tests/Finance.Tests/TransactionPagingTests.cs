@@ -2,10 +2,12 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Finance.Api.Contracts.Finance;
-using Finance.Api.Services;
+using Finance.Api.Features.Transactions;
+using Finance.Api.Features.Accounts;
+using Finance.Api.Features.Reports;
 using Finance.Domain.Entities;
 using Finance.Domain.Enums;
+using Finance.Domain.Services;
 using Finance.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -28,7 +30,7 @@ public sealed class TransactionPagingTests
             new FinancialTransaction { Account = other, Kind = TransactionKind.Expense, Amount = 4m, OccurredOn = date.AddDays(1) });
         await database.SaveChangesAsync();
 
-        var page = await new FinanceDataService(database).GetTransactionPageAsync("owner-a", new TransactionPageQuery
+        var page = await new TransactionsService(database).GetTransactionPageAsync("owner-a", new TransactionPageQuery
         {
             Kinds = [TransactionKind.Expense], From = date, To = date.AddDays(1), Offset = 0, Limit = 1
         }, CancellationToken.None);
@@ -46,16 +48,21 @@ public sealed class TransactionPagingTests
         var account = new Account { Name = "Account", BudgetSpace = BudgetSpaceFixture.Create("owner", "Budget") };
         var date = new DateOnly(2026, 11, 1);
         database.AddRange(account,
+            new FinancialTransaction { Account = account, Kind = TransactionKind.OpeningBalance, Amount = 10m, OccurredOn = date },
             new FinancialTransaction { Account = account, Kind = TransactionKind.Income, Amount = 100m, OccurredOn = date },
             new FinancialTransaction { Account = account, Kind = TransactionKind.Expense, Amount = 30m, OccurredOn = date },
+            new FinancialTransaction { Account = account, Kind = TransactionKind.TransferCredit, Amount = 5m, OccurredOn = date },
             new FinancialTransaction { Account = account, Kind = TransactionKind.TransferDebit, Amount = 20m, OccurredOn = date });
         await database.SaveChangesAsync();
 
-        var service = new FinanceDataService(database);
-        var balances = await service.GetAccountBalancesAsync("owner", null, CancellationToken.None);
-        var report = await service.GetReportCategoriesAsync("owner", date, date, CancellationToken.None);
+        var accounts = new AccountsService(database);
+        var reports = new ReportsService(database, accounts, new TransactionsService(database));
+        var balances = await accounts.GetAccountBalancesAsync("owner", null, CancellationToken.None);
+        var report = await reports.GetReportCategoriesAsync("owner", date, date, null, CancellationToken.None);
 
-        Assert.Equal(50m, Assert.Single(balances).Balance);
+        var balance = Assert.Single(balances).Balance;
+        Assert.Equal(65m, balance);
+        Assert.Equal(BalanceCalculator.Sum(account.Transactions), balance);
         Assert.Equal(2, report.Count);
         Assert.Equal(100m, report.Single(item => item.Kind == TransactionKind.Income).Total);
         Assert.Equal(30m, report.Single(item => item.Kind == TransactionKind.Expense).Total);

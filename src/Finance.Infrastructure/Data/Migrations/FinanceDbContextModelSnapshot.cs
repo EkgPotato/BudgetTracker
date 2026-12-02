@@ -194,6 +194,11 @@ namespace Finance.Infrastructure.Data.Migrations
 
                     b.HasIndex("ParentCategoryId");
 
+                    b.HasIndex("BudgetSpaceId", "AppliesTo", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Categories_Root_BudgetSpaceId_AppliesTo_Name")
+                        .HasFilter("[ParentCategoryId] IS NULL");
+
                     b.HasIndex("BudgetSpaceId", "ParentCategoryId", "Name")
                         .IsUnique()
                         .HasFilter("[ParentCategoryId] IS NOT NULL");

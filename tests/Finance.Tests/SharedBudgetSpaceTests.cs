@@ -235,6 +235,84 @@ public sealed class SharedBudgetSpaceTests(SharedBudgetSpaceTests.TestFactory fa
         await AssertStatusAsync(guestClient.GetAsync($"/api/accounts?budgetSpaceId={space}"), HttpStatusCode.NotFound);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Changing_category_type_preserves_existing_links(bool withTransaction)
+    {
+        using var owner = (await SignInAsync()).Client;
+        var space = await CreateSpaceAsync(owner, "Home");
+        var category = await CreateCategoryAsync(owner, space, "Travel", "expense");
+
+        if (withTransaction)
+        {
+            var accountId = await CreateAccountAsync(owner, space, "Main", 0m);
+            await AssertStatusAsync(owner.PostAsJsonAsync("/api/transactions", new
+            {
+                accountId, categoryId = category, kind = "expense", amount = 25m, occurredOn = Date
+            }), HttpStatusCode.Created);
+        }
+        else
+        {
+            await CreateCategoryAsync(owner, space, "Tickets", "expense", category);
+        }
+
+        var problem = await ReadAsync(await owner.PutAsJsonAsync($"/api/categories/{category}",
+            new { budgetSpaceId = space, name = "Travel", appliesTo = "income" }), HttpStatusCode.Conflict);
+        Assert.Equal("CategoryTypeConflict", problem.GetProperty("code").GetString());
+
+        var categories = await ReadAsync(await owner.GetAsync($"/api/categories?budgetSpaceId={space}"), HttpStatusCode.OK);
+        Assert.Equal("expense", categories.EnumerateArray().Single(item => item.GetProperty("id").GetGuid() == category)
+            .GetProperty("appliesTo").GetString());
+    }
+
+    [Fact]
+    public async Task Category_names_are_unique_within_their_scope()
+    {
+        using var owner = (await SignInAsync()).Client;
+        var space = await CreateSpaceAsync(owner, "Home");
+        var travel = await CreateCategoryAsync(owner, space, "Travel", "expense");
+        var other = await CreateCategoryAsync(owner, space, "Other", "expense");
+        await CreateCategoryAsync(owner, space, "Travel", "income");
+
+        var rootConflict = await ReadAsync(await owner.PostAsJsonAsync("/api/categories",
+            new { budgetSpaceId = space, name = " Travel ", appliesTo = "expense" }), HttpStatusCode.Conflict);
+        Assert.Equal("CategoryNameAlreadyExists", rootConflict.GetProperty("code").GetString());
+
+        await CreateCategoryAsync(owner, space, "Tickets", "expense", travel);
+        var otherChild = await CreateCategoryAsync(owner, space, "Tickets", "expense", other);
+        var siblingConflict = await ReadAsync(await owner.PutAsJsonAsync($"/api/categories/{otherChild}", new
+        {
+            budgetSpaceId = space, name = "Tickets", appliesTo = "expense", parentCategoryId = travel
+        }), HttpStatusCode.Conflict);
+        Assert.Equal("CategoryNameAlreadyExists", siblingConflict.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task Duplicate_account_create_and_rename_return_conflict()
+    {
+        using var owner = (await SignInAsync()).Client;
+        var space = await CreateSpaceAsync(owner, "Home");
+        var candidate = new { budgetSpaceId = space, name = "Main", type = "bank" };
+
+        var outcomes = await Task.WhenAll(owner.PostAsJsonAsync("/api/accounts", candidate),
+            owner.PostAsJsonAsync("/api/accounts", candidate));
+        using var created = Assert.Single(outcomes, response => response.StatusCode == HttpStatusCode.Created);
+        var createConflict = await ReadAsync(Assert.Single(outcomes, response => response.StatusCode != HttpStatusCode.Created),
+            HttpStatusCode.Conflict);
+        Assert.Equal("AccountNameAlreadyExists", createConflict.GetProperty("code").GetString());
+
+        var secondary = await CreateAccountAsync(owner, space, "Secondary", 0m);
+        var renameConflict = await ReadAsync(await owner.PutAsJsonAsync($"/api/accounts/{secondary}", candidate),
+            HttpStatusCode.Conflict);
+        Assert.Equal("AccountNameAlreadyExists", renameConflict.GetProperty("code").GetString());
+    }
+
+    private static async Task<Guid> CreateCategoryAsync(HttpClient client, Guid budgetSpaceId, string name, string appliesTo,
+        Guid? parentCategoryId = null) =>
+        (await ReadAsync(await client.PostAsJsonAsync("/api/categories", new { budgetSpaceId, name, appliesTo, parentCategoryId }),
+            HttpStatusCode.Created)).GetProperty("id").GetGuid();
+
     private static async Task SignInClientAsync(HttpClient client, string email)
     {
         var login = await ReadAsync(await client.PostAsJsonAsync("/api/auth/login", new { email, password = Password }), HttpStatusCode.OK);
@@ -346,6 +424,9 @@ public sealed class SharedBudgetSpaceTests(SharedBudgetSpaceTests.TestFactory fa
             confirmations[recipient] = (query["confirmUserId"].ToString(), query["confirmToken"].ToString());
             return Task.CompletedTask;
         }
+
+        public Task SendEmailChangeConfirmationAsync(string recipient, string link, CancellationToken cancellationToken)
+            => throw new NotSupportedException("This fixture does not test email changes.");
 
         public Task SendBudgetSpaceInvitationAsync(string recipient, string budgetSpaceName, string link, CancellationToken cancellationToken)
         {

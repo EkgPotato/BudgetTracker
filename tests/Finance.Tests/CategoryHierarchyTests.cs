@@ -1,7 +1,6 @@
 using System;
 using System.Threading;
-using Finance.Api.Contracts.Finance;
-using Finance.Api.Services;
+using Finance.Api.Features.Categories;
 using Finance.Domain.Entities;
 using Finance.Domain.Enums;
 using Finance.Infrastructure.Data;
@@ -29,7 +28,7 @@ public sealed class CategoryHierarchyTests
         database.AddRange(targetSpace, otherSpace, parent);
         await database.SaveChangesAsync();
 
-        var result = await new FinanceDataService(database).CreateCategoryAsync(ownerId,
+        var result = await new CategoriesService(database).CreateCategoryAsync(ownerId,
             new CategoryRequest(targetSpace.Id, "Zakupy", TransactionKind.Expense, parent.Id, 0),
             CancellationToken.None);
 
@@ -51,7 +50,7 @@ public sealed class CategoryHierarchyTests
         database.AddRange(space, incomeParent);
         await database.SaveChangesAsync();
 
-        var result = await new FinanceDataService(database).CreateCategoryAsync(ownerId,
+        var result = await new CategoriesService(database).CreateCategoryAsync(ownerId,
             new CategoryRequest(space.Id, "Zakupy", TransactionKind.Expense, incomeParent.Id, 0),
             CancellationToken.None);
 
@@ -73,7 +72,7 @@ public sealed class CategoryHierarchyTests
         database.AddRange(space, parent);
         await database.SaveChangesAsync();
 
-        var result = await new FinanceDataService(database).CreateCategoryAsync(ownerId,
+        var result = await new CategoriesService(database).CreateCategoryAsync(ownerId,
             new CategoryRequest(space.Id, "Zakupy", TransactionKind.Expense, parent.Id, 0),
             CancellationToken.None);
 

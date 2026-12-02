@@ -6,12 +6,12 @@ Podlicz is a personal and household budgeting application. The backend projects 
 
 - `src/Finance.Domain` — domain entities, enums, and business rules with no EF Core or ASP.NET Core dependencies.
 - `src/Finance.Infrastructure` — EF Core persistence, ASP.NET Core Identity, model configuration, and database migrations.
-- `src/Finance.Api` — HTTP contracts, MVC controllers, validators, managers, and application services.
+- `src/Finance.Api/Features` — MVC endpoints, contracts, and services grouped by accounts, auth, budget spaces, categories, reports, transactions, and transfers.
 - `src/Finance.Localization` — localized API response and validation-message resources.
 - `frontend` — Vue 3 single-page application.
 - `tests/Finance.Tests` — automated unit and integration tests.
 
-Controllers handle HTTP concerns, validators check request input, managers coordinate use cases and response mapping, and services perform persistence operations.
+Controllers handle HTTP concerns, feature services coordinate use cases and queries, and request DTOs validate financial inputs. The API returns Problem Details for HTTP errors and includes a stable `code` for recognized business errors.
 
 The frontend groups pages, routes, and state by domain under `frontend/src/features`. App wiring lives in `frontend/src/app`, and reusable UI, utilities, and theme tokens live in `frontend/src/shared`. The layout follows the [Vue School feature-based architecture guide](https://vueschool.io/articles/vuejs-tutorials/how-to-structure-a-large-scale-vue-js-application/).
 
@@ -106,7 +106,7 @@ The database is initialized by the migration in `src/Finance.Infrastructure/Data
 dotnet ef database update --project src/Finance.Infrastructure --startup-project src/Finance.Api
 ```
 
-Apply the wallet sharing migration before deploying the updated API. It gives each existing wallet owner an owner membership, and existing wallets remain private. Deploy the frontend and API together because transaction updates and deletions now require a version.
+Apply the migrations before deploying the updated API. `EnforceRootCategoryNames` adds a unique index on root names per wallet and transaction type. For existing duplicates, it keeps one name and assigns available numeric suffixes to the others while retaining category IDs and their transaction and subcategory references. Deploy the frontend and API together so the frontend can read the standardized error details and confirm email changes.
 
 Wallet invitations use the same SMTP configuration as email confirmation. Set `Mailpit__FrontendUrl` (or `FINANCE_FRONTEND_URL` with Docker Compose) to the public frontend address so recipients can open their invitation.
 
@@ -117,3 +117,5 @@ Run the backend test suite with:
 ```powershell
 dotnet test tests/Finance.Tests/Finance.Tests.csproj
 ```
+
+For SQL Server integration tests, apply the migrations to a dedicated test database whose name begins with `Finance_Sharing_Verification` and set `FINANCE_SHARING_TEST_SQL` to its connection string before running the suite. The migration regression creates and removes a separate test database on the same server, so the test login needs permission to create databases.

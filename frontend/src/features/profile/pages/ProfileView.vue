@@ -31,12 +31,13 @@ async function saveProfile(): Promise<void> {
 }
 
 async function changeEmail(): Promise<void> {
+  if (busy.value) return
   error.value = ''; status.value = ''; busy.value = 'email'
   try {
     await api.changeEmail(emailForm)
+    emailForm.newEmail = ''
     emailForm.currentPassword = ''
-    session.clear()
-    await router.replace({ path: '/auth', query: { reason: 'emailVerificationSent' } })
+    status.value = t('profile.emailChangeRequested')
   } catch (caught: unknown) { error.value = apiErrorMessage(caught, t('profile.emailChangeFailed')) } finally { busy.value = null }
 }
 

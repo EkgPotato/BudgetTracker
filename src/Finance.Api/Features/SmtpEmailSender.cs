@@ -13,6 +13,11 @@ public sealed class SmtpEmailSender(IOptions<MailpitOptions> options) : IEmailSe
             ValidationMessages.Get("ConfirmationEmailSubject"),
             ValidationMessages.Format("ConfirmationEmailBody", link), cancellationToken);
 
+    public Task SendEmailChangeConfirmationAsync(string recipient, string link, CancellationToken cancellationToken)
+        => SendAsync(recipient,
+            ValidationMessages.Get("ChangeEmailConfirmationSubject"),
+            ValidationMessages.Format("ChangeEmailConfirmationBody", link), cancellationToken);
+
     public Task SendBudgetSpaceInvitationAsync(string recipient, string budgetSpaceName, string link,
         CancellationToken cancellationToken)
         => SendAsync(recipient,
