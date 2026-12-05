@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { ChevronLeft, CreditCard, FolderTree, House, LogOut, Plus, ReceiptText, Users, WalletCards } from '@lucide/vue'
+import { Bell, CalendarClock, ChartNoAxesColumn, ChevronLeft, CreditCard, FolderTree, House, LogOut, Plus, ReceiptText, Users, WalletCards } from '@lucide/vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api, apiErrorMessage, onWalletAccessLost } from '@/shared/api/client'
+import { ApiError, api, apiErrorMessage, onWalletAccessLost, restoreSession } from '@/shared/api/client'
 import { brandAssets, productName } from '@/shared/config/product'
 import { storageKeys } from '@/shared/lib/browserStorage'
 import { useSessionStore } from '@/shared/stores/session'
@@ -16,6 +16,7 @@ import en from 'element-plus/es/locale/lang/en'
 import pl from 'element-plus/es/locale/lang/pl'
 import { useBudgetSpace } from '@/features/wallet/stores/budgetSpace'
 import { syncWalletInvitation } from '@/features/wallet/lib/walletInvitation'
+import '@/shared/i18n/locales/walletPlanning'
 
 const route = useRoute()
 const router = useRouter()
@@ -30,6 +31,8 @@ const walletName = ref('')
 const walletBusy = ref(false)
 const walletError = ref('')
 const spacesError = ref('')
+const logoutBusy = ref(false)
+const logoutError = ref('')
 const budgetSpace = useBudgetSpace()
 const { spaces, activeId, active, loaded } = storeToRefs(budgetSpace)
 const { select, refresh, remember, forget, reset } = budgetSpace
@@ -43,12 +46,27 @@ const links = [
   { to: '/transakcje', labelKey: 'nav.transactions', icon: ReceiptText },
   { to: '/konta', labelKey: 'nav.accounts', icon: CreditCard },
   { to: '/kategorie', labelKey: 'nav.categories', icon: FolderTree },
+  { to: '/raporty', labelKey: 'nav.reports', icon: ChartNoAxesColumn },
+  { to: '/rachunki-cykliczne', labelKey: 'nav.recurringBills', icon: CalendarClock },
+  { to: '/powiadomienia', labelKey: 'nav.notifications', icon: Bell },
 ]
 
-function logout(): void { session.clear(); router.push('/auth') }
+async function logout(): Promise<void> {
+  if (logoutBusy.value) return
+  logoutBusy.value = true
+  logoutError.value = ''
+  try {
+    await api.logout()
+    session.publish(null)
+    await router.push('/auth')
+  } catch (error: unknown) {
+    if (!(error instanceof ApiError && error.status === 401))
+      logoutError.value = apiErrorMessage(error, t('auth.logoutFailed'))
+  } finally { logoutBusy.value = false }
+}
 
 async function loadSpaces(): Promise<void> {
-  if (!session.getToken()) return
+  if (!session.user) return
   try { await refresh(); spacesError.value = '' }
   catch (caught: unknown) { spacesError.value = apiErrorMessage(caught, t('sharing.walletLoadFailed')) }
 }
@@ -57,11 +75,11 @@ function walletLabel(name: string, isShared: boolean): string {
 }
 async function createWallet(): Promise<void> {
   if (!walletName.value.trim() || walletBusy.value) return
-  const token = session.getToken()
+  const revision = session.revision()
   walletBusy.value = true; walletError.value = ''
   try {
     const space = await api.createSpace(walletName.value.trim())
-    if (session.getToken() !== token) return
+    if (session.revision() !== revision) return
     remember(space)
     walletName.value = ''
     walletDialog.value = false
@@ -75,25 +93,21 @@ const removeWalletAccessListener = onWalletAccessLost(id => {
   void loadSpaces()
 })
 
-function refreshOnFocus(): void { if (!isPublic.value) void loadSpaces() }
-function syncStorage(event: StorageEvent): void {
+async function refreshOnFocus(): Promise<void> {
+  await restoreSession(true)
+  if (!isPublic.value) void loadSpaces()
+}
+async function syncStorage(event: StorageEvent): Promise<void> {
   if (event.storageArea !== localStorage) return
-  const wasSignedIn = Boolean(session.user)
-  session.syncStorage(event)
   syncWalletInvitation(event)
-  if (wasSignedIn && !session.user && !isPublic.value) void router.replace('/auth')
+  if (event.key !== storageKeys.sessionRevision && event.key !== null) return
+  await restoreSession(true)
+  if (!session.user && !isPublic.value) void router.replace('/auth')
 }
 
 onMounted(async () => {
   window.addEventListener('focus', refreshOnFocus)
   window.addEventListener('storage', syncStorage)
-  const token = session.getToken()
-  if (!token) return
-
-  try {
-    const user = await api.me()
-    if (session.getToken() === token) session.updateUser(user)
-  } catch { /* Keep the current session if the server cannot be reached. */ }
   void loadSpaces()
 })
 
@@ -135,17 +149,18 @@ watch(activeId, () => { sharingDialog.value = false })
       </section>
       <p class="nav-label">{{ t('nav.finance') }}</p>
       <nav class="main-nav" :aria-label="t('app.mainNavigation')">
-        <RouterLink v-for="link in links" :key="link.to" :to="link.to" :aria-label="t(link.labelKey)">
+        <RouterLink v-for="link in links" :key="link.to" :to="link.to" :aria-label="t(link.labelKey)" :title="t(link.labelKey)">
           <component :is="link.icon" :size="18" :stroke-width="2" aria-hidden="true" /><span>{{ t(link.labelKey) }}</span>
         </RouterLink>
       </nav>
       <div class="sidebar-account">
         <RouterLink class="avatar" to="/profil" :aria-label="t('app.openProfile')">{{ user?.email?.slice(0, 2).toUpperCase() || productName[0] }}</RouterLink>
         <RouterLink class="account-details" to="/profil" :aria-label="t('app.openProfile')"><strong>{{ user?.displayName || user?.email || t('app.defaultUser') }}</strong><small>{{ user?.email || productName }}</small></RouterLink>
-        <button class="logout-button" type="button" :aria-label="t('app.logout')" @click="logout"><LogOut :size="15" /><span>{{ t('app.logout') }}</span></button>
+        <button class="logout-button" type="button" :aria-label="t('app.logout')" :disabled="logoutBusy" @click="logout"><LogOut :size="15" /><span>{{ t('app.logout') }}</span></button>
       </div>
     </aside>
     <main>
+      <p v-if="logoutError" class="notice" role="alert">{{ logoutError }}</p>
       <header class="app-header">
         <h1>{{ title }}</h1>
         <div class="header-actions"><ThemeToggle /><LanguageSelector /><RouterLink v-if="active" class="button primary add-transaction-button" :to="{ path: '/transakcje', query: { add: '1' } }"><Plus :size="17" /><span>{{ t('app.addExpense') }}</span></RouterLink></div>

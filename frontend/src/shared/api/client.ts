@@ -1,12 +1,14 @@
 import { locale, t } from '@/shared/i18n/index'
-import { useSessionStore, type AuthResult, type AuthUser } from '@/shared/stores/session'
+import { useSessionStore, type AuthUser } from '@/shared/stores/session'
 import type { Account, AccountType, BudgetSpace, BudgetSpaceRole, BudgetSpaceSharing, Category, Dashboard, DateRangeReport, MonthlyReport, OperationKind, Transaction, TransactionKind, TransferAccount } from './types'
+import '@/shared/i18n/locales/sessionRecovery'
 
 const apiBaseUrl = '/api'
 export interface CreateAccountRequest { budgetSpaceId: string; name: string; description?: string; type: AccountType; openingBalance: number; openingBalanceDate?: string }
 export interface CreateCategoryRequest { budgetSpaceId: string; name: string; description?: string; appliesTo: TransactionKind; parentCategoryId: string | null; sortOrder: number }
 export interface CreateTransactionRequest { accountId: string; categoryId: string; kind: TransactionKind; amount: number; occurredOn: string; description: string }
 export interface CreateTransferRequest { sourceAccountId: string; destinationAccountId: string; amount: number; occurredOn: string; description: string; shareNote: boolean }
+export type TransferCopy = Omit<CreateTransferRequest, 'occurredOn' | 'description'> & { description: string | null }
 export interface CompleteOnboardingRequest { displayName: string; budgetSpaceName: string; accountName: string; accountType: AccountType; openingBalance: number }
 export interface ChangeEmailRequest { newEmail: string; currentPassword: string }
 export interface ChangePasswordRequest { currentPassword: string; newPassword: string }
@@ -58,26 +60,75 @@ async function responseMessage(response: Response): Promise<string> {
   return body
 }
 
-async function request<T>(path: string, init: RequestInit = {}, walletId?: string): Promise<T> {
+let csrf: { session: ReturnType<typeof useSessionStore>; revision: string | null; token: Promise<string> } | undefined
+
+function csrfToken(session: ReturnType<typeof useSessionStore>, revision: string | null): Promise<string> {
+  if (csrf?.session === session && csrf.revision === revision) return csrf.token
+  const token = fetch(`${apiBaseUrl}/auth/csrf`, { headers: { 'Accept-Language': locale.value }, cache: 'no-store' })
+    .then(async response => {
+      if (!response.ok) throw new ApiError(response.status, await responseMessage(response))
+      const { requestToken } = await response.json() as { requestToken: string }
+      return requestToken
+    })
+    .finally(() => {
+      if (csrf?.token === token) csrf = undefined
+    })
+  csrf = { session, revision, token }
+  return token
+}
+
+export async function request<T>(path: string, init: RequestInit = {}, walletId?: string): Promise<T> {
   const session = useSessionStore()
   const headers = new Headers(init.headers)
   if (!(init.body instanceof FormData)) headers.set('Content-Type', 'application/json')
-  const requestToken = session.getToken()
-  if (requestToken) headers.set('Authorization', `Bearer ${requestToken}`)
   headers.set('Accept-Language', locale.value)
+  const revision = session.revision()
+  const signedIn = Boolean(session.user)
+  if (init.method && init.method !== 'GET' && init.method !== 'HEAD') {
+    if (!session.isCurrent()) {
+      await restoreSession(true)
+      throw new ApiError(409, t('auth.sessionChanged'))
+    }
+    headers.set('X-CSRF-TOKEN', await csrfToken(session, revision))
+    if (session.revision() !== revision) throw new ApiError(409, t('auth.sessionChanged'))
+  }
   const response = await fetch(`${apiBaseUrl}${path}`, { ...init, headers })
   if (!response.ok) {
-    if (response.status === 404 && walletId && requestToken && session.getToken() === requestToken)
+    if (response.status === 404 && walletId && signedIn && session.revision() === revision)
       walletAccessListeners.forEach(listener => listener(walletId))
-    if (response.status === 401 && requestToken && session.getToken() === requestToken) {
-      session.clear()
+    if (response.status === 401 && signedIn && session.revision() === revision && path !== '/auth/login') {
+      session.publish(null)
       sessionExpiredListeners.forEach(listener => listener())
     }
     const message = response.status === 401 && path === '/auth/login'
       ? t('auth.invalidCredentials') : await responseMessage(response)
     throw new ApiError(response.status, message)
   }
-  return response.status === 204 ? undefined as T : response.json() as Promise<T>
+  if (response.status === 204) return undefined as T
+  if (response.status === 202) {
+    const body = await response.text()
+    return body ? JSON.parse(body) as T : undefined as T
+  }
+  return response.json() as Promise<T>
+}
+
+let restoration: { session: ReturnType<typeof useSessionStore>; revision: string | null; pending: Promise<void> } | undefined
+
+export function restoreSession(force = false): Promise<void> {
+  const session = useSessionStore()
+  const revision = session.revision()
+  if (restoration?.session === session && restoration.revision === revision) return restoration.pending
+  if (!force && session.initialized && session.isCurrent()) return Promise.resolve()
+
+  const pending = api.me().then(user => {
+    if (session.revision() === revision) session.hydrate(user)
+  }).catch((error: unknown) => {
+    if (error instanceof ApiError && error.status === 401 && session.revision() === revision) session.hydrate(null)
+  }).finally(() => {
+    if (restoration?.pending === pending) restoration = undefined
+  })
+  restoration = { session, revision, pending }
+  return pending
 }
 
 function walletQuery(id?: string): string {
@@ -116,10 +167,15 @@ export const api = {
   updateTransaction: (id: string, data: CreateTransactionRequest & { version: string }) => request<Transaction>(`/transactions/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteTransaction: (id: string, version: string) => request<void>(`/transactions/${id}?version=${encodeURIComponent(version)}`, { method: 'DELETE' }),
   transferAccounts: () => request<TransferAccount[]>('/transfer-accounts'),
+  transferCopy: (id: string) => request<TransferCopy>(`/transactions/${id}/transfer-copy`),
   createTransfer: (data: CreateTransferRequest) => request<void>('/transfers', { method: 'POST', body: JSON.stringify(data) }),
   report: (value: string, budgetSpaceId?: string) => { const [year, month] = value.split('-'); return walletRead<MonthlyReport>(`/reports/monthly?year=${year}&month=${Number(month)}`, budgetSpaceId) },
   reportRange: (from: string, to: string, budgetSpaceId?: string) => walletRead<DateRangeReport>(`/reports?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, budgetSpaceId),
-  login: (email: string, password: string) => request<AuthResult>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  login: (email: string, password: string) => request<AuthUser>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  logout: () => request<void>('/auth/logout', { method: 'POST' }),
+  forgotPassword: (email: string) => request<unknown>('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
+  resetPassword: (userId: string, token: string, newPassword: string) =>
+    request<void>('/auth/reset-password', { method: 'POST', body: JSON.stringify({ userId, token, newPassword }) }),
   register: (email: string, password: string) => request<void>('/auth/register', { method: 'POST', body: JSON.stringify({ email, password }) }),
   confirmEmail: (userId: string, token: string, newEmail?: string) => request<void>('/auth/confirm-email', { method: 'POST', body: JSON.stringify({ userId, token, newEmail }) }),
   completeOnboarding: (data: CompleteOnboardingRequest) => request<AuthUser>('/auth/onboarding', { method: 'POST', body: JSON.stringify(data) }),

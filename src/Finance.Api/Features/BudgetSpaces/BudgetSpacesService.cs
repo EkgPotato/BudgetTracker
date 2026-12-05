@@ -24,6 +24,7 @@ public sealed class BudgetSpacesService(FinanceDbContext database)
 
         var space = new BudgetSpace { OwnerId = ownerId, Name = name };
         space.Members.Add(new BudgetSpaceMember { UserId = ownerId, Role = BudgetSpaceRole.Owner });
+        StarterCategories.AddTo(space);
         database.BudgetSpaces.Add(space);
         await database.SaveNamedMutationAsync("BudgetSpaceNameAlreadyExists", token);
         return space;

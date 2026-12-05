@@ -17,15 +17,15 @@ const error = ref('')
 async function accept(): Promise<void> {
   const pending = token.value
   if (!pending || busy.value) return
-  const requestToken = session.getToken()
+  const revision = session.revision()
   busy.value = true
   error.value = ''
   try {
     const { budgetSpaceId } = await api.acceptInvite(pending)
     clearWalletInvitation(pending)
-    if (session.getToken() !== requestToken) return
+    if (session.revision() !== revision) return
     await refresh().catch(() => undefined)
-    if (session.getToken() !== requestToken) return
+    if (session.revision() !== revision) return
     select(budgetSpaceId)
     await router.replace('/')
   } catch (caught: unknown) {
@@ -38,9 +38,17 @@ function dismiss(): void {
   void router.replace('/')
 }
 
-function switchAccount(): void {
-  session.clear()
-  void router.replace({ path: '/auth', query: { redirect: '/zaproszenie' } })
+async function switchAccount(): Promise<void> {
+  if (busy.value) return
+  busy.value = true
+  error.value = ''
+  try {
+    await api.logout()
+    session.publish(null)
+    await router.replace({ path: '/auth', query: { redirect: '/zaproszenie' } })
+  } catch (caught: unknown) {
+    error.value = apiErrorMessage(caught, t('auth.logoutFailed'))
+  } finally { busy.value = false }
 }
 watch(token, () => { error.value = '' })
 </script>

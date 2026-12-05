@@ -29,12 +29,15 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__FinanceDb: "Server=sqlserver,1433;Database=Finance;User Id=sa;Password=${FINANCE_SQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False"
-      Jwt__Issuer: Finance.Api
-      Jwt__Audience: Finance.Frontend
-      Jwt__Key: ${FINANCE_JWT_KEY:?Set FINANCE_JWT_KEY in .env}
+      DataProtection__KeyPath: /app/data-protection
       Mailpit__Host: mailpit
       Mailpit__Port: 1025
       Mailpit__FrontendUrl: ${FINANCE_FRONTEND_URL:-http://localhost:5173}
+      WebPush__PublicKey: ${PODLICZ_VAPID_PUBLIC_KEY:-}
+      WebPush__PrivateKey: ${PODLICZ_VAPID_PRIVATE_KEY:-}
+      WebPush__Subject: ${PODLICZ_VAPID_SUBJECT:-}
+    volumes:
+      - finance-protection-keys:/app/data-protection
     depends_on:
       sqlserver:
         condition: service_healthy
@@ -52,9 +55,6 @@ services:
       target: migrator
     environment:
       ConnectionStrings__FinanceDb: "Server=sqlserver,1433;Database=Finance;User Id=sa;Password=${FINANCE_SQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False"
-      Jwt__Issuer: Finance.Api
-      Jwt__Audience: Finance.Frontend
-      Jwt__Key: ${FINANCE_JWT_KEY:?Set FINANCE_JWT_KEY in .env}
     depends_on:
       sqlserver:
         condition: service_healthy
@@ -70,3 +70,4 @@ services:
 
 volumes:
   finance-sql-data:
+  finance-protection-keys:

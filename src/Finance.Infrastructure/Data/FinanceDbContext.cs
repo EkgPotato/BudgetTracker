@@ -15,10 +15,22 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options)
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<FinancialTransaction> Transactions => Set<FinancialTransaction>();
     public DbSet<Transfer> Transfers => Set<Transfer>();
+    public DbSet<CategoryLimit> CategoryLimits => Set<CategoryLimit>();
+    public DbSet<RecurringBill> RecurringBills => Set<RecurringBill>();
+    public DbSet<RecurringBillRevision> RecurringBillRevisions => Set<RecurringBillRevision>();
+    public DbSet<RecurringBillOccurrence> RecurringBillOccurrences => Set<RecurringBillOccurrence>();
+    public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
+    public DbSet<BillNotificationRule> BillNotificationRules => Set<BillNotificationRule>();
+    public DbSet<PersonalReminder> PersonalReminders => Set<PersonalReminder>();
+    public DbSet<NotificationDevice> NotificationDevices => Set<NotificationDevice>();
+    public DbSet<NotificationDelivery> NotificationDeliveries => Set<NotificationDelivery>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.ApplyConfiguration(new BrowserSessionConfiguration());
+        modelBuilder.ConfigureBudgetPlanning();
+        modelBuilder.ConfigureNotifications();
 
         modelBuilder.Entity<BudgetSpace>(entity =>
         {

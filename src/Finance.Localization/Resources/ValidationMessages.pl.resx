@@ -30,6 +30,12 @@
   <data name="EmailChanged" xml:space="preserve"><value>Adres e-mail został zmieniony. Zaloguj się przy użyciu nowego adresu.</value></data>
   <data name="ConfirmationLinkInvalid" xml:space="preserve"><value>Link potwierdzający jest nieprawidłowy lub wygasł.</value></data>
   <data name="ConfirmationEmailResent" xml:space="preserve"><value>Jeśli konto wymaga potwierdzenia, wysłaliśmy nową wiadomość.</value></data>
+  <data name="RateLimitExceeded" xml:space="preserve"><value>Zbyt wiele żądań. Spróbuj ponownie później.</value></data>
+  <data name="RequestVerificationFailed" xml:space="preserve"><value>Nie udało się zweryfikować żądania. Odśwież stronę i spróbuj ponownie.</value></data>
+  <data name="PasswordResetRequested" xml:space="preserve"><value>Jeśli z tym adresem jest powiązane potwierdzone konto, otrzymasz link do ustawienia nowego hasła.</value></data>
+  <data name="PasswordResetLinkInvalid" xml:space="preserve"><value>Link do ustawienia nowego hasła wygasł lub jest nieprawidłowy. Poproś o nowy link.</value></data>
+  <data name="PasswordResetEmailSubject" xml:space="preserve"><value>Ustaw nowe hasło do Podlicz</value></data>
+  <data name="PasswordResetEmailBody" xml:space="preserve"><value>Ustaw nowe hasło do Podlicz pod adresem {0}. Link wygaśnie za godzinę. Jeśli to nie Ty prosisz o zmianę hasła, możesz zignorować tę wiadomość.</value></data>
   <data name="EmailDeliveryFailed" xml:space="preserve"><value>Nie udało się wysłać wiadomości potwierdzającej. Spróbuj ponownie później.</value></data>
   <data name="OnboardingAccountRequired" xml:space="preserve"><value>Utwórz pierwsze konto przed zakończeniem konfiguracji.</value></data>
   <data name="CurrentPasswordInvalid" xml:space="preserve"><value>Bieżące hasło jest nieprawidłowe.</value></data>
@@ -65,10 +71,26 @@
   <data name="BudgetInvitationEmailBody" xml:space="preserve"><value>Masz zaproszenie do portfela „{0}” w aplikacji Podlicz. Otwórz poniższy link w ciągu 7 dni i zaloguj się na adres e-mail, na który wysłano zaproszenie.&#10;&#10;{1}</value></data>
   <data name="AccountNameAlreadyExists" xml:space="preserve"><value>Konto o tej nazwie już istnieje w tym portfelu.</value></data>
   <data name="CategoryNameAlreadyExists" xml:space="preserve"><value>Kategoria o tej nazwie już istnieje na tym poziomie.</value></data>
-  <data name="CategoryTypeConflict" xml:space="preserve"><value>Ta kategoria zawiera podkategorie lub transakcje innego typu.</value></data>
+  <data name="CategoryTypeConflict" xml:space="preserve"><value>Tę kategorię wykorzystują podkategorie, transakcje, limity lub rachunki cykliczne niezgodne z nowym typem.</value></data>
   <data name="CategoryConcurrentChange" xml:space="preserve"><value>Kategoria zmieniła się w trakcie tej operacji. Odśwież dane i spróbuj ponownie.</value></data>
-  <data name="CategoryInUse" xml:space="preserve"><value>Nie można usunąć kategorii z przypisanymi transakcjami.</value></data>
+  <data name="CategoryInUse" xml:space="preserve"><value>Nie można usunąć kategorii używanej przez transakcje, limity lub rachunki cykliczne.</value></data>
   <data name="TransactionVersionConflict" xml:space="preserve"><value>Transakcja uległa zmianie. Odśwież dane i spróbuj ponownie.</value></data>
   <data name="TransactionVersionRequired" xml:space="preserve"><value>Wersja transakcji jest wymagana.</value></data>
   <data name="TransactionPageInvalid" xml:space="preserve"><value>Sprawdź rozmiar i numer strony, typy transakcji oraz zakres dat.</value></data>
+  <data name="CategoryLimitAmountInvalid" xml:space="preserve"><value>Wpisz dodatni limit kategorii z maksymalnie dwoma miejscami po przecinku.</value></data>
+  <data name="CategoryLimitConflict" xml:space="preserve"><value>Limit się zmienił. Odśwież dane i spróbuj ponownie.</value></data>
+  <data name="RecurringBillInvalid" xml:space="preserve"><value>Wpisz nazwę rachunku, dodatnią kwotę, pierwszy termin i częstotliwość. Wybierz konto i kategorię wydatków.</value></data>
+  <data name="RecurringPaymentInvalid" xml:space="preserve"><value>Wpisz poprawną datę zapłaty i dodatnią kwotę z maksymalnie dwoma miejscami po przecinku.</value></data>
+  <data name="RecurringBillCannotPay" xml:space="preserve"><value>Do zapisania płatności potrzebujesz aktywnego konta i kategorii wydatków w tym portfelu.</value></data>
+  <data name="RecurringBillConflict" xml:space="preserve"><value>Rachunek lub termin się zmienił. Odśwież dane i spróbuj ponownie.</value></data>
+  <data name="RecurringBillNotFound" xml:space="preserve"><value>Ten rachunek lub termin nie jest już dostępny.</value></data>
+  <data name="RecurringBillExpenseRequired" xml:space="preserve"><value>Płatność powiązana z rachunkiem cyklicznym musi pozostać wydatkiem.</value></data>
+  <data name="NotificationSettingsInvalid" xml:space="preserve"><value>Wybierz prawidłową godzinę powiadomień.</value></data>
+  <data name="NotificationRulesInvalid" xml:space="preserve"><value>Wybierz co najmniej jeden kanał dla każdej reguły i użyj każdego wyprzedzenia tylko raz.</value></data>
+  <data name="NotificationReminderInvalid" xml:space="preserve"><value>Wpisz nazwę przypomnienia o długości do 100 znaków.</value></data>
+  <data name="NotificationDateInvalid" xml:space="preserve"><value>Wybierz dzisiejszą lub przyszłą datę przypomnienia.</value></data>
+  <data name="NotificationDeviceInvalid" xml:space="preserve"><value>Nie udało się zarejestrować tej przeglądarki do powiadomień push.</value></data>
+  <data name="NotificationPushUnavailable" xml:space="preserve"><value>Powiadomienia push są niedostępne na tym serwerze.</value></data>
+  <data name="NotificationNotFound" xml:space="preserve"><value>To przypomnienie, rachunek lub urządzenie jest już niedostępne.</value></data>
+  <data name="NotificationConflict" xml:space="preserve"><value>Ustawienia powiadomień się zmieniły. Odśwież dane i spróbuj ponownie.</value></data>
 </root>

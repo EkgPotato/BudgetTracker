@@ -19,18 +19,22 @@ describe('email confirmation links', () => {
     expect(readEmailConfirmation(route)).toEqual({ userId: 'user', token: 'token', newEmail: 'new+home@example.test' })
   })
 
+  it('reads a new signup link from the fragment without requiring an email change', () => {
+    expect(readEmailConfirmation(router.resolve('/auth#confirmUserId=user&confirmToken=token')))
+      .toEqual({ userId: 'user', token: 'token' })
+  })
+
   it('lets a signed-in user open their confirmation link before redirecting away from sign-in', async () => {
     setActivePinia(createPinia())
     const session = useSessionStore()
-    session.save({ user: { id: 'user', email: 'current@example.test', isAdmin: false, onboardingCompleted: true },
-      accessToken: 'test-auth-token' })
+    session.publish({ id: 'user', email: 'current@example.test', isAdmin: false, onboardingCompleted: true })
 
     try {
       await router.replace('/auth#confirmUserId=user&confirmToken=token&confirmEmail=new%40example.test')
       expect(router.currentRoute.value.path).toBe('/auth')
       expect(readEmailConfirmation(router.currentRoute.value)?.newEmail).toBe('new@example.test')
     } finally {
-      session.clear()
+      session.publish(null)
       await router.replace('/auth')
     }
   })

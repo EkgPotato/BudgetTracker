@@ -48,7 +48,7 @@ async function changePassword(): Promise<void> {
   try {
     await api.changePassword({ currentPassword: passwordForm.currentPassword, newPassword: passwordForm.newPassword })
     passwordForm.currentPassword = ''; passwordForm.newPassword = ''; passwordForm.confirmation = ''
-    session.clear()
+    session.publish(null)
     await router.replace({ path: '/auth', query: { reason: 'passwordChanged' } })
   } catch (caught: unknown) { error.value = apiErrorMessage(caught, t('profile.passwordChangeFailed')) } finally { busy.value = null }
 }

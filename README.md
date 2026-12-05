@@ -27,7 +27,6 @@ The frontend groups pages, routes, and state by domain under `frontend/src/featu
 
    ```powershell
    dotnet user-secrets set "ConnectionStrings:FinanceDb" "Server=localhost,1433;Database=Finance;User Id=sa;Password=<your-password>;TrustServerCertificate=True;Encrypt=False" --project src/Finance.Api
-   dotnet user-secrets set "Jwt:Key" "<a-random-secret-with-at-least-32-characters>" --project src/Finance.Api
    ```
 
 2. Copy `.env.example` to `.env`, set the corresponding local values, and start the dependencies:
@@ -61,6 +60,16 @@ The frontend is available at `http://localhost:5173`, the API at `http://localho
 
 For HTTPS in Docker, generate a development certificate and use the configuration in `docker-compose.https.yml`.
 
+## Production on a VPS
+
+Use the standalone `docker-compose.production.yml` on a Linux VPS with Docker Compose. Point the domain's DNS records at the VPS and make TCP 80 and 443 reachable for Caddy. Keep frontend and API on this same HTTPS origin. SQL Server, the API and Nginx run on Docker networks without published ports. Configure an SMTP provider with STARTTLS, authenticated credentials and a verified sender.
+
+1. Copy `deploy/production.env.example` to `.env.production`, set the domain, replace the example credentials and restrict access to that file. Keep the environment file and backups outside the build context or in its ignored paths. If you change the ingress subnet, set the Caddy IP within that subnet. The API accepts forwarded headers from that address only.
+2. Start SQL Server for first-time provisioning with `docker compose --env-file .env.production -f docker-compose.production.yml up -d sqlserver`. Using `sqlcmd` inside the container with an administrative account, create the `Finance` database and the two SQL logins and database users from the environment file. Grant the runtime account `db_datareader` and `db_datawriter` in `Finance`. Grant the dedicated migration user `db_owner` in `Finance`. Keep both accounts separate from `sa`.
+3. Before an update, stop public traffic with `docker compose --env-file .env.production -f docker-compose.production.yml stop edge`. Back up `Finance` with SQL Server `BACKUP DATABASE` and copy the backup out of the container. Store encrypted copies of the database backup and `podlicz-production_protection-keys` volume off the VPS. Verify recovery by restoring both into a separate instance that uses the same `/app` content root. Preserve the previous key ring and content root if outstanding links need to survive a move from an existing deployment. Protect the key ring like a secret.
+4. Run `docker compose --env-file .env.production -f docker-compose.production.yml up -d --build --force-recreate migrator` and check its exit status with `docker compose --env-file .env.production -f docker-compose.production.yml ps -a migrator`. Once it exits successfully, run `docker compose --env-file .env.production -f docker-compose.production.yml up -d --build`. This brings back Caddy after recreating the frontend and API. If the migration fails, keep Caddy stopped until the database and app are ready. The first sign-in after upgrading to cookie sessions starts a fresh session.
+5. Before sharing the URL, verify HTTPS, log-in and log-out, and complete both account confirmation and password recovery using emails received through the live SMTP provider. Recovery and resend requests queue mail in memory, so a `202` acknowledges the request and a restart can interrupt delivery. Use the same Compose project name and preserve `sql-data`, `protection-keys` and `caddy-data` across releases. To recover from a database migration failure, keep application traffic stopped and restore the compatible application version and verified database backup.
+
 ## Test mode (in-memory database)
 
 Test mode does not require SQL Server or Mailpit. Each application start creates a fresh in-memory database and seeds a demo budget, accounts, categories, and transactions for the current month.
@@ -68,7 +77,6 @@ Test mode does not require SQL Server or Mailpit. Each application start creates
 1. Set the required local values in the current PowerShell session:
 
    ```powershell
-   $env:Jwt__Key = "a-random-secret-with-at-least-32-characters"
    $env:Testing__DemoPassword = "DemoPassword123"
    ```
 
@@ -109,6 +117,10 @@ dotnet ef database update --project src/Finance.Infrastructure --startup-project
 Apply the migrations before deploying the updated API. `EnforceRootCategoryNames` adds a unique index on root names per wallet and transaction type. For existing duplicates, it keeps one name and assigns available numeric suffixes to the others while retaining category IDs and their transaction and subcategory references. Deploy the frontend and API together so the frontend can read the standardized error details and confirm email changes.
 
 Wallet invitations use the same SMTP configuration as email confirmation. Set `Mailpit__FrontendUrl` (or `FINANCE_FRONTEND_URL` with Docker Compose) to the public frontend address so recipients can open their invitation.
+
+Reminder emails reuse the same SMTP settings. Enable Web Push by generating a VAPID key pair once (for example with `npx web-push generate-vapid-keys`) and setting `PODLICZ_VAPID_PUBLIC_KEY`, `PODLICZ_VAPID_PRIVATE_KEY`, and `PODLICZ_VAPID_SUBJECT` in the Compose environment. Use a contact such as `mailto:ops@example.com` for the subject. Keep the private key in deployment secrets and reuse the pair across releases. Devices must subscribe again after a key rotation. Push requires HTTPS in production.
+
+After applying migrations, use **Notifications** to enable the channels and subscribe a device. Add a personal reminder due today and choose the current time or an earlier time today. Verify that SMTP receives the email and that push arrives with the browser tab closed. On iOS and iPadOS, repeat the check from Podlicz added to the Home Screen. The worker retries delivery during the scheduled day in `Europe/Warsaw`.
 
 ## Verification
 

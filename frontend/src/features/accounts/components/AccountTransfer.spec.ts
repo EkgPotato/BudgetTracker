@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { storageKeys } from '@/shared/lib/browserStorage'
+import { localDateInputValue } from '@/shared/lib/date'
 import AccountTransfer from './AccountTransfer.vue'
 
 const { transferAccounts, createTransfer } = vi.hoisted(() => ({ transferAccounts: vi.fn(), createTransfer: vi.fn() }))
@@ -61,5 +62,30 @@ describe('transfer submission', () => {
     await flushPromises()
 
     expect(createTransfer).toHaveBeenCalledWith(expect.objectContaining({ sourceAccountId: 'a', destinationAccountId: 'b', amount: 40, description: 'Groceries', shareNote: true }))
+  })
+
+  it('starts a new transfer from an editable copy with today’s date and the original note visibility', async () => {
+    transferAccounts.mockResolvedValue([
+      { id: 'to', name: 'Receiving', budgetSpaceId: 'home', budgetSpaceName: 'Home' },
+      { id: 'from', name: 'Sending', budgetSpaceId: 'private', budgetSpaceName: 'Private' },
+    ])
+    createTransfer.mockResolvedValue(undefined)
+    const wrapper = mount(AccountTransfer, {
+      props: { copy: { sourceAccountId: 'from', destinationAccountId: 'to', amount: 42, description: 'Original', shareNote: false } },
+      global: { stubs: ['el-select', 'el-option', 'ElOptionGroup', 'ElCheckbox', 'el-input', 'el-date-picker', 'el-button'] },
+    })
+    await flushPromises()
+
+    expect(createTransfer).not.toHaveBeenCalled()
+    const { form } = wrapper.vm as unknown as { form: { description: string } }
+    form.description = 'Updated copy'
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(createTransfer).toHaveBeenCalledWith({
+      sourceAccountId: 'from', destinationAccountId: 'to', amount: 42, occurredOn: localDateInputValue(),
+      description: 'Updated copy', shareNote: false,
+    })
+    expect(wrapper.emitted('transferred')).toHaveLength(1)
   })
 })

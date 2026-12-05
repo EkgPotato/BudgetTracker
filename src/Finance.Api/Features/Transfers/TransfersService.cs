@@ -16,7 +16,8 @@ public sealed class TransfersService(FinanceDbContext database)
             .ToListAsync(token);
     }
 
-    public async Task<Transfer?> CreateTransferAsync(string ownerId, TransferRequest request, CancellationToken token)
+    public Task<Transfer?> CreateTransferAsync(string ownerId, TransferRequest request, CancellationToken token)
+        => database.RunCategoryMutationAsync<Transfer?>(async () =>
     {
         var accountCount = await database.WritableAccounts(ownerId).CountAsync(account =>
             account.Id == request.SourceAccountId || account.Id == request.DestinationAccountId, token);
@@ -41,5 +42,5 @@ public sealed class TransfersService(FinanceDbContext database)
             });
         await database.SaveChangesAsync(token);
         return transfer;
-    }
+    }, token);
 }

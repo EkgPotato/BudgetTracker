@@ -8,10 +8,10 @@ vi.mock('@/features/auth/pages/AuthView.vue', () => ({ default: {} }))
 vi.mock('@/features/auth/pages/OnboardingView.vue', () => ({ default: {} }))
 vi.mock('../pages/WalletInvitationView.vue', () => ({ default: {} }))
 
-beforeEach(() => { setActivePinia(createPinia()) })
+beforeEach(() => { setActivePinia(createPinia()); useSessionStore().hydrate(null) })
 
 afterEach(() => {
-  useSessionStore().clear()
+  useSessionStore().publish(null)
   const token = walletInvitation()
   if (token) clearWalletInvitation(token)
 })
@@ -26,7 +26,7 @@ describe('wallet invitation navigation', () => {
 
     const user = { id: '1', email: 'invitee@example.test', isAdmin: false, onboardingCompleted: false }
     const session = useSessionStore()
-    session.save({ user, accessToken: 'test-auth-token' })
+    session.publish(user)
     await router.push(authReturnPath(router.currentRoute.value.query.redirect))
     expect(router.currentRoute.value.path).toBe('/onboarding')
     expect(router.currentRoute.value.query.redirect).toBe('/zaproszenie')

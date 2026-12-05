@@ -28,11 +28,11 @@ export const useBudgetSpace = defineStore('budgetSpace', () => {
     else localStorage.removeItem(storageKeys.activeWallet)
   }
   async function refresh(): Promise<void> {
-    const token = session.getToken()
-    if (!token) return
+    if (!session.user) return
+    const revision = session.revision()
     const version = ++refreshVersion
     const value = await api.spaces()
-    if (version === refreshVersion && session.getToken() === token) setSpaces(value)
+    if (version === refreshVersion && session.revision() === revision) setSpaces(value)
   }
   function remember(space: BudgetSpace): void {
     ++refreshVersion

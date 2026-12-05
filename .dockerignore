@@ -11,6 +11,7 @@ frontend/dist/
 .idea/
 .agents/
 .env
+.env.*
 .certs/
 *.user
 *.log

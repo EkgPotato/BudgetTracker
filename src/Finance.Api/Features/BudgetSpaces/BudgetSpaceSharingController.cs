@@ -1,5 +1,6 @@
 using Finance.Api.Api;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Finance.Api.Features.BudgetSpaces;
 
@@ -11,6 +12,7 @@ public sealed class BudgetSpaceSharingController(BudgetSpaceSharingService shari
         => Ok(await sharing.GetAsync(UserId, spaceId, token));
 
     [HttpPost("{spaceId:guid}/invitations")]
+    [EnableRateLimiting("authenticated-email")]
     public async Task<IActionResult> Invite(Guid spaceId, BudgetSpaceInvitationRequest request, CancellationToken token)
     {
         await sharing.InviteAsync(UserId, spaceId, request, token);
@@ -18,6 +20,7 @@ public sealed class BudgetSpaceSharingController(BudgetSpaceSharingService shari
     }
 
     [HttpPost("{spaceId:guid}/invitations/{invitationId:guid}/resend")]
+    [EnableRateLimiting("authenticated-email")]
     public async Task<IActionResult> Resend(Guid spaceId, Guid invitationId, CancellationToken token)
     {
         await sharing.ResendAsync(UserId, spaceId, invitationId, token);

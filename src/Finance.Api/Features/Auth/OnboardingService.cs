@@ -1,4 +1,5 @@
 using Finance.Api.Features.Auth.Contracts;
+using Finance.Api.Features.BudgetSpaces;
 using Finance.Api.Errors;
 using Finance.Domain.Entities;
 using Finance.Domain.Enums;
@@ -52,6 +53,7 @@ public sealed class OnboardingService(FinanceDbContext database) : IOnboardingSe
                 Type = request.AccountType
             };
 
+            StarterCategories.AddTo(budgetSpace);
             database.BudgetSpaces.Add(budgetSpace);
             database.Accounts.Add(account);
             if (request.OpeningBalance > 0)

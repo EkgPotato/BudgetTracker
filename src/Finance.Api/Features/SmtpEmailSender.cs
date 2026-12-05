@@ -1,4 +1,6 @@
+using System.Net;
 using System.Net.Mail;
+using System.Globalization;
 using Finance.Api.Configuration;
 using Finance.Api.Services;
 using Finance.Localization;
@@ -18,11 +20,26 @@ public sealed class SmtpEmailSender(IOptions<MailpitOptions> options) : IEmailSe
             ValidationMessages.Get("ChangeEmailConfirmationSubject"),
             ValidationMessages.Format("ChangeEmailConfirmationBody", link), cancellationToken);
 
+    public Task SendPasswordResetAsync(string recipient, string link, CancellationToken cancellationToken)
+        => SendAsync(recipient, ValidationMessages.Get("PasswordResetEmailSubject"),
+            ValidationMessages.Format("PasswordResetEmailBody", link), cancellationToken);
+
     public Task SendBudgetSpaceInvitationAsync(string recipient, string budgetSpaceName, string link,
         CancellationToken cancellationToken)
         => SendAsync(recipient,
             ValidationMessages.Get("BudgetInvitationEmailSubject"),
             ValidationMessages.Format("BudgetInvitationEmailBody", budgetSpaceName, link), cancellationToken);
+
+    public Task SendReminderAsync(string recipient, string name, DateOnly dueOn, string language, string link,
+        CancellationToken cancellationToken)
+    {
+        var culture = CultureInfo.GetCultureInfo(language == "pl" ? "pl-PL" : "en-GB");
+        var date = dueOn.ToString("d MMMM yyyy", culture);
+        var subject = language == "pl" ? "Podlicz · Przypomnienie" : "Podlicz · Reminder";
+        var body = language == "pl" ? $"{name}\nTermin {date}\n\nOtwórz Powiadomienia w Podlicz\n{link}"
+            : $"{name}\nDue {date}\n\nOpen Notifications in Podlicz\n{link}";
+        return SendAsync(recipient, subject, body, cancellationToken);
+    }
 
     private async Task SendAsync(string recipient, string subject, string body, CancellationToken cancellationToken)
     {
@@ -38,7 +55,15 @@ public sealed class SmtpEmailSender(IOptions<MailpitOptions> options) : IEmailSe
                 DeliveryMethod = SmtpDeliveryMethod.Network,
                 Timeout = checked(settings.TimeoutSeconds * 1_000)
             };
+        if (!string.IsNullOrEmpty(settings.User))
+            client.Credentials = new NetworkCredential(settings.User, settings.Password);
         using var message = new MailMessage(settings.From, recipient, subject, body);
-        await client.SendMailAsync(message, cancellationToken);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(settings.TimeoutSeconds));
+        try { await client.SendMailAsync(message, timeout.Token); }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new SmtpException("SMTP delivery timed out.");
+        }
     }
 }

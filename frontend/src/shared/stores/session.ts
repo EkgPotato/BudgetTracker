@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, shallowRef } from 'vue'
+import { ref, shallowRef } from 'vue'
 import { storageKeys } from '@/shared/lib/browserStorage'
 
 export interface AuthUser {
@@ -10,57 +10,34 @@ export interface AuthUser {
   onboardingCompleted?: boolean
 }
 
-export interface AuthResult {
-  accessToken: string
-  user: AuthUser
-}
-
-function isAuthUser(value: unknown): value is AuthUser {
-  if (typeof value !== 'object' || value === null) return false
-  const candidate = value as Record<string, unknown>
-  return typeof candidate.id === 'string' && typeof candidate.email === 'string' && typeof candidate.isAdmin === 'boolean'
-}
-
-function readStoredSession(): AuthResult | null {
-  const stored = localStorage.getItem(storageKeys.session)
-  if (stored === null) return null
-  try {
-    const result = JSON.parse(stored) as Partial<AuthResult> | null
-    if (result && typeof result.accessToken === 'string' && result.accessToken && isAuthUser(result.user)) {
-      return { accessToken: result.accessToken, user: result.user }
-    }
-  } catch { /* Discard malformed browser data. */ }
-  localStorage.removeItem(storageKeys.session)
-  return null
-}
-
 export const useSessionStore = defineStore('session', () => {
-  const current = shallowRef(readStoredSession())
-  const user = computed(() => current.value?.user ?? null)
+  const user = shallowRef<AuthUser | null>(null)
+  const initialized = ref(false)
+  let hydratedRevision = revision()
 
-  // Compare against storage even if a cross-tab event has not arrived yet.
-  function getToken(): string | null {
-    return readStoredSession()?.accessToken ?? null
+  // Remove the previous release's browser-stored credentials on upgrade.
+  localStorage.removeItem(storageKeys.session)
+
+  function revision(): string | null {
+    return localStorage.getItem(storageKeys.sessionRevision)
   }
 
-  function save(result: AuthResult): void {
-    localStorage.setItem(storageKeys.session, JSON.stringify(result))
-    current.value = result
+  function hydrate(value: AuthUser | null): void {
+    hydratedRevision = revision()
+    user.value = value
+    initialized.value = true
   }
 
-  function updateUser(user: AuthUser): void {
-    const stored = readStoredSession()
-    if (stored) save({ ...stored, user })
+  function publish(value: AuthUser | null): void {
+    localStorage.setItem(storageKeys.sessionRevision, crypto.getRandomValues(new Uint32Array(4)).join('-'))
+    hydrate(value)
   }
 
-  function clear(): void {
-    localStorage.removeItem(storageKeys.session)
-    current.value = null
+  function updateUser(value: AuthUser): void {
+    if (user.value?.id === value.id) user.value = value
   }
 
-  function syncStorage(event: StorageEvent): void {
-    if (event.key === storageKeys.session || event.key === null) current.value = readStoredSession()
-  }
+  function isCurrent(): boolean { return hydratedRevision === revision() }
 
-  return { current, user, getToken, save, updateUser, clear, syncStorage }
+  return { user, initialized, revision, isCurrent, hydrate, publish, updateUser }
 })

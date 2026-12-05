@@ -10,7 +10,7 @@ beforeEach(() => { setActivePinia(createPinia()) })
 
 afterEach(() => {
   useBudgetSpace().reset()
-  useSessionStore().clear()
+  useSessionStore().publish(null)
   vi.unstubAllGlobals()
 })
 
@@ -21,7 +21,7 @@ describe('wallet access state', () => {
     const state = useBudgetSpace()
     state.setSpaces([sharedWallet, privateWallet])
     state.select(sharedWallet.id)
-    useSessionStore().save({ user: { id: '1', email: 'invitee@example.test', isAdmin: false }, accessToken: 'test-auth-token' })
+    useSessionStore().publish({ id: '1', email: 'invitee@example.test', isAdmin: false })
     let complete!: (response: Response) => void
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(resolve => { complete = resolve })))
     const oldRefresh = state.refresh()

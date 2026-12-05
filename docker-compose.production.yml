@@ -1,0 +1,105 @@
+name: podlicz-production
+
+services:
+  edge:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      PODLICZ_DOMAIN: ${PODLICZ_DOMAIN:?Set PODLICZ_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    networks:
+      ingress:
+        ipv4_address: ${PODLICZ_PROXY_IP:-172.29.81.2}
+    depends_on:
+      - frontend
+      - api
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    volumes:
+      - ./deploy/nginx.production.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - ingress
+
+  api:
+    build:
+      context: .
+      dockerfile: src/Finance.Api/Dockerfile
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      AllowedHosts: ${PODLICZ_DOMAIN:?Set PODLICZ_DOMAIN}
+      ConnectionStrings__FinanceDb: ${PODLICZ_DATABASE_URL:?Set PODLICZ_DATABASE_URL}
+      ReverseProxy__KnownProxy: ${PODLICZ_PROXY_IP:-172.29.81.2}
+      DataProtection__KeyPath: /app/data-protection
+      Mailpit__Host: ${PODLICZ_SMTP_HOST:?Set PODLICZ_SMTP_HOST}
+      Mailpit__Port: ${PODLICZ_SMTP_PORT:-587}
+      Mailpit__From: ${PODLICZ_SMTP_FROM:?Set PODLICZ_SMTP_FROM}
+      Mailpit__User: ${PODLICZ_SMTP_USER:?Set PODLICZ_SMTP_USER}
+      Mailpit__Password: ${PODLICZ_SMTP_PASSWORD:?Set PODLICZ_SMTP_PASSWORD}
+      Mailpit__UseSsl: "true"
+      Mailpit__FrontendUrl: https://${PODLICZ_DOMAIN:?Set PODLICZ_DOMAIN}
+      WebPush__PublicKey: ${PODLICZ_VAPID_PUBLIC_KEY:-}
+      WebPush__PrivateKey: ${PODLICZ_VAPID_PRIVATE_KEY:-}
+      WebPush__Subject: ${PODLICZ_VAPID_SUBJECT:-}
+      Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics: Warning
+    volumes:
+      - protection-keys:/app/data-protection
+    networks:
+      - ingress
+      - database
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+
+  migrator:
+    build:
+      context: .
+      dockerfile: src/Finance.Api/Dockerfile
+      target: migrator
+    environment:
+      ConnectionStrings__FinanceDb: ${PODLICZ_MIGRATION_DATABASE_URL:?Set PODLICZ_MIGRATION_DATABASE_URL}
+    networks:
+      - database
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: ${PODLICZ_SQL_EDITION:-Express}
+      MSSQL_SA_PASSWORD: ${PODLICZ_SQL_ADMIN_PASSWORD:?Set PODLICZ_SQL_ADMIN_PASSWORD}
+    volumes:
+      - sql-data:/var/opt/mssql
+    networks:
+      - database
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -b -Q 'SELECT 1' > /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+networks:
+  ingress:
+    ipam:
+      config:
+        - subnet: ${PODLICZ_PROXY_SUBNET:-172.29.81.0/28}
+  database:
+    internal: true
+
+volumes:
+  caddy-data:
+  protection-keys:
+  sql-data:

@@ -39,6 +39,20 @@ public sealed class AuthRequestValidator
             : new Dictionary<string, string[]>();
     }
 
+    public Dictionary<string, string[]> Validate(ResetPasswordRequest request)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (string.IsNullOrWhiteSpace(request.UserId) || request.UserId.Length > 450)
+            errors["userId"] = [ValidationMessages.Get("UserIdRequired")];
+        if (string.IsNullOrWhiteSpace(request.Token) || request.Token.Length > 2048)
+            errors["token"] = [ValidationMessages.Get("TokenRequired")];
+        if (string.IsNullOrWhiteSpace(request.NewPassword))
+            errors["newPassword"] = [ValidationMessages.Get("PasswordRequired")];
+        else if (request.NewPassword.Length < 8)
+            errors["newPassword"] = [ValidationMessages.Format("PasswordTooShort", 8)];
+        return errors;
+    }
+
     public Dictionary<string, string[]> Validate(UpdateProfileRequest request)
     {
         return !InputLimits.IsValidName(request.DisplayName)

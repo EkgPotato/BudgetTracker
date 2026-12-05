@@ -11,11 +11,9 @@ export function readEmailConfirmation(
 ): EmailConfirmation | null {
   const fragment = new URLSearchParams(route.fullPath.split('#')[1])
   const newEmail = fragment.get('confirmEmail')
-  if (newEmail) {
-    const userId = fragment.get('confirmUserId')
-    const token = fragment.get('confirmToken')
-    return userId && token ? { userId, token, newEmail } : null
-  }
+  const userId = fragment.get('confirmUserId')
+  const token = fragment.get('confirmToken')
+  if (userId && token) return newEmail ? { userId, token, newEmail } : { userId, token }
 
   const { confirmUserId, confirmToken } = route.query
   return typeof confirmUserId === 'string' && confirmUserId && typeof confirmToken === 'string' && confirmToken

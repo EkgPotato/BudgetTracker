@@ -88,7 +88,9 @@ public sealed class CategoriesService(FinanceDbContext database)
         var ids = new HashSet<Guid> { category.Id };
         while (all.Where(item => item.ParentCategoryId is not null && ids.Contains(item.ParentCategoryId.Value))
                    .Select(item => item.Id).Where(ids.Add).Any()) { }
-        if (await database.Transactions.AnyAsync(item => item.CategoryId.HasValue && ids.Contains(item.CategoryId.Value), token))
+        if (await database.Transactions.AnyAsync(item => item.CategoryId.HasValue && ids.Contains(item.CategoryId.Value), token) ||
+            await database.CategoryLimits.AnyAsync(item => ids.Contains(item.CategoryId), token) ||
+            await database.RecurringBillRevisions.AnyAsync(item => ids.Contains(item.CategoryId), token))
             return CategoryDeleteResult.InUse;
         database.Categories.RemoveRange(all.Where(item => ids.Contains(item.Id)));
         await database.SaveChangesAsync(token);
@@ -115,7 +117,10 @@ public sealed class CategoriesService(FinanceDbContext database)
         if (await database.Categories.AnyAsync(category => category.ParentCategoryId == categoryId &&
                 category.AppliesTo != kind, token) ||
             await database.Transactions.AnyAsync(transaction => transaction.CategoryId == categoryId &&
-                transaction.Kind != kind, token))
+                transaction.Kind != kind, token) ||
+            (kind != TransactionKind.Expense &&
+                (await database.CategoryLimits.AnyAsync(limit => limit.CategoryId == categoryId, token) ||
+                 await database.RecurringBillRevisions.AnyAsync(bill => bill.CategoryId == categoryId, token))))
             throw new ApiProblemException(409, "CategoryTypeConflict");
     }
 }

@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Finance.Api.Configuration;
 using Finance.Api.Errors;
+using Finance.Api.Features.Auth;
 using Finance.Api.Services;
 using Finance.Domain.Entities;
 using Finance.Domain.Enums;
@@ -17,6 +18,7 @@ public sealed class BudgetSpaceSharingService(
     FinanceDbContext database,
     ILookupNormalizer normalizer,
     IEmailSender emailSender,
+    EmailDeliveryLimits mailLimits,
     IOptions<MailpitOptions> mailOptions,
     TimeProvider clock,
     ILogger<BudgetSpaceSharingService> logger)
@@ -63,6 +65,7 @@ public sealed class BudgetSpaceSharingService(
                     invite.NormalizedEmail == normalizedEmail && invite.ClosedAtUtc == null, token))
                 throw new ApiProblemException(409, "BudgetInvitationAlreadyPending");
 
+            mailLimits.Require(normalizedEmail, "Invitation");
             return CreateInvitation(space, email, normalizedEmail, request.Role);
         }, token);
         await SendAsync(delivery, token);
@@ -76,6 +79,7 @@ public sealed class BudgetSpaceSharingService(
             var invitation = await GetPendingInvitationAsync(spaceId, invitationId, token);
             if (await EmailBelongsToMemberAsync(spaceId, invitation.NormalizedEmail, token))
                 throw new ApiProblemException(409, "BudgetInvitationAlreadyMember");
+            mailLimits.Require(invitation.NormalizedEmail, "Invitation");
             invitation.ClosedAtUtc = UtcNow;
             // Close the previous pending row before inserting its replacement into the filtered unique index.
             await database.SaveChangesAsync(token);

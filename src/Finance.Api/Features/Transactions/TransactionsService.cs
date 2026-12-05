@@ -4,11 +4,23 @@ using Microsoft.EntityFrameworkCore;
 using Finance.Api.Errors;
 using Finance.Domain.Entities;
 using Finance.Domain.Enums;
+using Finance.Api.Features.Transfers;
 
 namespace Finance.Api.Features.Transactions;
 
 public sealed class TransactionsService(FinanceDbContext database)
 {
+    public Task<TransferCopyResponse?> GetTransferCopyAsync(string userId, Guid transactionId, CancellationToken token)
+    {
+        var accounts = database.WritableAccounts(userId).Select(account => account.Id);
+        return database.Transactions.AsNoTracking().Where(item => item.Id == transactionId &&
+            item.Transfer != null && accounts.Contains(item.Transfer.SourceAccountId) &&
+            accounts.Contains(item.Transfer.DestinationAccountId))
+            .Select(item => new TransferCopyResponse(item.Transfer!.SourceAccountId, item.Transfer.DestinationAccountId,
+                item.Transfer.Amount, item.Transfer.Description, item.Transfer.IsNoteShared))
+            .SingleOrDefaultAsync(token);
+    }
+
     public async Task<IReadOnlyList<TransactionResponse>> GetTransactionResponsesAsync(
         string userId, Guid? budgetSpaceId, int? limit, CancellationToken token)
     {
@@ -57,6 +69,9 @@ public sealed class TransactionsService(FinanceDbContext database)
         var item = await FindWritableTransactionAsync(ownerId, transactionId, token);
         if (item is null) return null;
         if (item.Version != request.Version) throw new ApiProblemException(StatusCodes.Status409Conflict, "TransactionVersionConflict");
+        if (request.Kind != TransactionKind.Expense && await database.RecurringBillOccurrences.AnyAsync(
+                occurrence => occurrence.TransactionId == transactionId, token))
+            throw new ApiProblemException(StatusCodes.Status400BadRequest, "RecurringBillExpenseRequired");
         var spaceId = item.Account!.BudgetSpaceId;
         var account = await database.WritableAccounts(ownerId).SingleOrDefaultAsync(row =>
             row.Id == request.AccountId && row.BudgetSpaceId == spaceId, token);
@@ -76,15 +91,25 @@ public sealed class TransactionsService(FinanceDbContext database)
         return item;
     }, token);
 
-    public async Task<bool> DeleteTransactionAsync(string ownerId, Guid transactionId, Guid version, CancellationToken token)
+    public Task<bool> DeleteTransactionAsync(string ownerId, Guid transactionId, Guid version, CancellationToken token)
+        => database.RunCategoryMutationAsync(async () =>
     {
         var item = await FindWritableTransactionAsync(ownerId, transactionId, token);
         if (item is null) return false;
         if (item.Version != version) throw new ApiProblemException(StatusCodes.Status409Conflict, "TransactionVersionConflict");
+        var occurrence = await database.RecurringBillOccurrences.SingleOrDefaultAsync(
+            occurrence => occurrence.TransactionId == transactionId, token);
+        if (occurrence is not null)
+        {
+            occurrence.TransactionId = null;
+            occurrence.Status = BillOccurrenceStatus.Pending;
+            occurrence.DecisionVersion = null;
+            occurrence.Version = Guid.NewGuid();
+        }
         database.Transactions.Remove(item);
         await SaveTransactionMutationAsync(token);
         return true;
-    }
+    }, token);
 
     private static IOrderedQueryable<FinancialTransaction> OrderTransactions(IQueryable<FinancialTransaction> query)
         => query.OrderByDescending(item => item.OccurredOn).ThenByDescending(item => item.CreatedAtUtc).ThenByDescending(item => item.Id);
@@ -92,6 +117,7 @@ public sealed class TransactionsService(FinanceDbContext database)
     private IQueryable<TransactionResponse> ProjectTransactions(IQueryable<FinancialTransaction> query, string userId)
     {
         var accessibleSpaces = database.AccessibleSpaces(userId);
+        var writableAccounts = database.WritableAccounts(userId).Select(account => account.Id);
         return query.Select(item => new TransactionResponse(
             item.Id, item.Kind, item.Amount, item.OccurredOn,
             item.Transfer == null || item.Transfer.IsNoteShared ||
@@ -99,7 +125,8 @@ public sealed class TransactionsService(FinanceDbContext database)
                  accessibleSpaces.Contains(item.Transfer.DestinationAccount!.BudgetSpaceId)) ? item.Description : null,
             item.AccountId, item.Account!.Name, item.CategoryId, item.Category == null ? null : item.Category.Name,
             item.Category == null || item.Category.ParentCategory == null ? null : item.Category.ParentCategory.Name,
-            item.Version));
+            item.Version, item.Transfer != null && writableAccounts.Contains(item.Transfer.SourceAccountId) &&
+                writableAccounts.Contains(item.Transfer.DestinationAccountId)));
     }
 
     private Task<FinancialTransaction?> FindWritableTransactionAsync(string userId, Guid transactionId, CancellationToken token)

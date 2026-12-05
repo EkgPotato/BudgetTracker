@@ -4,9 +4,10 @@ import { ReceiptText } from '@lucide/vue'
 import { useRoute, useRouter } from 'vue-router'
 import ActionConfirmationDialog from '@/shared/ui/ActionConfirmationDialog.vue'
 import AppDialog from '@/shared/ui/AppDialog.vue'
+import AccountTransfer from '@/features/accounts/components/AccountTransfer.vue'
 import RowActions from '@/shared/ui/RowActions.vue'
 import TransactionFilters from '../components/TransactionFilters.vue'
-import { ApiError, api, apiErrorMessage } from '@/shared/api/client'
+import { ApiError, api, apiErrorMessage, type TransferCopy } from '@/shared/api/client'
 import { useActionConfirmation } from '@/shared/composables/useActionConfirmation'
 import { useTransactions } from '../composables/useTransactions'
 import { localDateInputValue } from '@/shared/lib/date'
@@ -17,6 +18,7 @@ import { operationClass, operationLabel, operationSign } from '@/shared/lib/oper
 import { storeToRefs } from 'pinia'
 import { useBudgetSpace } from '@/features/wallet/stores/budgetSpace'
 import '@/shared/i18n/locales/operationMessages'
+import '@/shared/i18n/locales/walletPlanning'
 
 const route = useRoute()
 const router = useRouter()
@@ -29,6 +31,11 @@ const pageError = ref('')
 const pageMessage = ref('')
 const loading = ref(false)
 const editing = ref<Transaction | null>(null)
+const duplicating = ref(false)
+const transferCopy = ref<TransferCopy | null>(null)
+const transferOpen = ref(false)
+const transferBusy = ref(false)
+const loadingTransfer = ref(false)
 const form = ref({ accountId: '', categoryId: '', kind: 'expense' as TransactionKind, amount: 0, occurredOn: localDateInputValue(), description: '' })
 
 const {
@@ -45,7 +52,7 @@ const {
   applyPreset,
   resetFilters,
 } = useTransactions()
-const { activeId } = storeToRefs(useBudgetSpace())
+const { activeId, isOwner } = storeToRefs(useBudgetSpace())
 
 const activeAccounts = computed(() => accounts.value.filter(account => account.budgetSpaceId === activeId.value && account.isActive !== false))
 const activeCategories = computed(() => categories.value.filter(category => category.budgetSpaceId === activeId.value && category.isActive !== false))
@@ -89,6 +96,7 @@ function openModal(): void {
   error.value = ''
   saved.value = ''
   editing.value = null
+  duplicating.value = false
   form.value = {
     accountId: activeAccounts.value[0]?.id ?? '',
     categoryId: activeCategories.value.find(category => category.appliesTo === 'expense')?.id ?? '',
@@ -100,9 +108,55 @@ function openModal(): void {
 function openEdit(row: Transaction): void {
   if (row.kind !== 'income' && row.kind !== 'expense') return
   editing.value = row
+  duplicating.value = false
   error.value = ''; saved.value = ''
   form.value = { accountId: row.accountId, categoryId: row.categoryId ?? '', kind: row.kind, amount: row.amount, occurredOn: row.occurredOn, description: row.description ?? '' }
   isModalOpen.value = true
+}
+
+function duplicate(row: Transaction): void {
+  if (row.kind !== 'income' && row.kind !== 'expense') return
+  const accountId = activeAccounts.value.find(account => account.id === row.accountId)?.id ?? ''
+  const categoryId = activeCategories.value.find(category => category.id === row.categoryId && category.appliesTo === row.kind)?.id ?? ''
+  editing.value = null
+  duplicating.value = true
+  error.value = accountId && categoryId ? '' : t('transactionTools.chooseActiveDetails')
+  saved.value = ''
+  form.value = {
+    accountId,
+    categoryId,
+    kind: row.kind,
+    amount: row.amount,
+    occurredOn: localDateInputValue(),
+    description: row.description ?? '',
+  }
+  isModalOpen.value = true
+}
+
+async function duplicateTransfer(row: Transaction): Promise<void> {
+  if (loadingTransfer.value) return
+  const wallet = activeId.value
+  loadingTransfer.value = true
+  pageError.value = ''
+  pageMessage.value = ''
+  try {
+    const copy = await api.transferCopy(row.id)
+    if (wallet === activeId.value) {
+      transferCopy.value = copy
+      transferOpen.value = true
+    }
+  } catch (caught: unknown) {
+    if (wallet === activeId.value) {
+      await refreshResults()
+      pageError.value = apiErrorMessage(caught, t('transactionTools.transferCopyError'))
+    }
+  } finally { loadingTransfer.value = false }
+}
+
+async function transferDuplicated(): Promise<void> {
+  transferOpen.value = false
+  await refreshPage()
+  pageMessage.value = t('finance.transfer.created')
 }
 
 function closeModal(): void {
@@ -214,8 +268,14 @@ onMounted(() => {
               :row-name="row.description || operationLabel(row.kind)"
               :actions="[
                 { label: t('finance.transactions.edit'), run: () => openEdit(row) },
+                { label: t('transactionTools.duplicate'), run: () => duplicate(row) },
                 { label: t('finance.transactions.delete'), run: () => remove(row), danger: true },
               ]"
+            />
+            <RowActions
+              v-else-if="row.canDuplicateTransfer"
+              :row-name="row.description || operationLabel(row.kind)"
+              :actions="[{ label: t('transactionTools.duplicate'), run: () => duplicateTransfer(row) }]"
             />
             <span v-else class="muted">—</span>
           </template>
@@ -227,8 +287,8 @@ onMounted(() => {
 
   <AppDialog
     v-model="isModalOpen"
-    :title="t(editing ? 'finance.transactions.editTitle' : 'finance.transactions.modalTitle')"
-    :description="t(editing ? 'finance.transactions.editDescription' : 'finance.transactions.modalDescription')"
+    :title="t(editing ? 'finance.transactions.editTitle' : duplicating ? 'transactionTools.duplicateTitle' : 'finance.transactions.modalTitle')"
+    :description="t(editing ? 'finance.transactions.editDescription' : duplicating ? 'transactionTools.duplicateDescription' : 'finance.transactions.modalDescription')"
     :icon="ReceiptText"
     :busy="busy"
   >
@@ -237,13 +297,23 @@ onMounted(() => {
       <div class="modal-two-columns"><label>{{ t('finance.transactions.account') }}<el-select v-model="form.accountId" filterable><el-option v-for="account in activeAccounts" :key="account.id" :value="account.id" :label="account.name" /></el-select></label><label>{{ t('finance.transactions.category') }}<el-select v-model="form.categoryId" filterable><el-option v-for="category in availableCategories" :key="category.id" :value="category.id" :label="`${category.parentCategoryId ? '↳ ' : ''}${category.name}`" /></el-select></label></div>
       <div class="modal-two-columns"><label>{{ t('finance.transactions.amount') }}<el-input v-model.number="form.amount" step="0.01" type="number" inputmode="decimal" required /></label><label>{{ t('finance.transactions.date') }}<el-date-picker v-model="form.occurredOn" type="date" value-format="YYYY-MM-DD" format="DD/MM/YYYY" :clearable="false" style="width:100%" /></label></div>
       <label>{{ t('finance.transactions.description') }}<el-input v-model.trim="form.description" :placeholder="t('finance.transactions.descriptionPlaceholder')" /></label>
+      <div v-if="!loading && !pageError && !availableCategories.length" class="notice">
+        {{ t(isOwner ? 'transactionTools.noCategoriesOwner' : 'transactionTools.noCategoriesEditor') }}
+        <RouterLink v-if="isOwner && !busy" to="/kategorie" @click="closeModal">{{ t('transactionTools.manageCategories') }}</RouterLink>
+      </div>
       <p v-if="error" class="notice" role="alert">{{ error }}</p>
       <p v-if="saved" class="success">{{ saved }}</p>
       <div class="app-dialog-actions">
         <el-button :disabled="busy" @click="closeModal">{{ t('finance.transactions.cancel') }}</el-button>
-        <el-button type="primary" native-type="submit" :loading="busy">{{ busy ? t('finance.transactions.saving') : (editing ? t('finance.transactions.update') : t('finance.transactions.save')) }}</el-button>
+        <el-button type="primary" native-type="submit" :loading="busy" :disabled="!availableCategories.length">{{ busy ? t('finance.transactions.saving') : (editing ? t('finance.transactions.update') : t('finance.transactions.save')) }}</el-button>
       </div>
     </form>
+  </AppDialog>
+  <AppDialog v-model="transferOpen" :title="t('transactionTools.duplicateTransfer')" :description="t('transactionTools.duplicateTransferDescription')" :icon="ReceiptText" :busy="transferBusy">
+    <AccountTransfer
+      v-if="transferOpen && transferCopy" :copy="transferCopy" @busy="transferBusy = $event"
+      @transferred="transferDuplicated" @cancel="transferOpen = false"
+    />
   </AppDialog>
   <ActionConfirmationDialog
     v-if="confirmation"

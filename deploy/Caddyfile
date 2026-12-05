@@ -1,0 +1,28 @@
+{
+  log {
+    format filter {
+      request>uri delete
+      request>headers delete
+      resp_headers delete
+    }
+  }
+}
+
+{$PODLICZ_DOMAIN} {
+  header {
+    Strict-Transport-Security "max-age=31536000"
+    Referrer-Policy "no-referrer"
+    X-Content-Type-Options "nosniff"
+    X-Frame-Options "DENY"
+  }
+
+  @api path /api /api/*
+  handle @api {
+    header Cache-Control "no-store"
+    reverse_proxy api:8080
+  }
+
+  handle {
+    reverse_proxy frontend:80
+  }
+}

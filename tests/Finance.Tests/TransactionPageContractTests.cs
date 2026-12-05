@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -17,13 +16,11 @@ public sealed class TransactionPageContractTests : IClassFixture<ApiContractTest
     [Fact]
     public async Task Page_endpoint_requires_authentication_and_validates_bounds()
     {
-        using var client = factory.CreateClient();
+        using var client = factory.CreateCookieClient();
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/transactions/page")).StatusCode);
 
         var login = await client.PostAsJsonAsync("/api/auth/login", new { email = TestDataSeeder.DemoEmail, password = "IntegrationPass123!" });
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
-        using var body = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", body.RootElement.GetProperty("accessToken").GetString());
 
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/transactions/page?limit=101")).StatusCode);
         var response = await client.GetAsync("/api/transactions/page?limit=1&kinds=expense");

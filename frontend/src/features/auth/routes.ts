@@ -8,6 +8,12 @@ export const authRoutes: RouteRecordRaw[] = [
     meta: { public: true, titleKey: 'route.auth' },
   },
   {
+    path: '/reset-hasla',
+    name: 'reset-password',
+    component: () => import('./pages/PasswordResetView.vue'),
+    meta: { public: true, titleKey: 'auth.resetPassword' },
+  },
+  {
     path: '/onboarding',
     name: 'onboarding',
     component: () => import('./pages/OnboardingView.vue'),

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setLocale } from '@/shared/i18n/index'
 import { storageKeys } from '@/shared/lib/browserStorage'
 import { useSessionStore } from '@/shared/stores/session'
-import { api, ApiError, onSessionExpired, onWalletAccessLost } from './client'
+import { api, ApiError, onSessionExpired, onWalletAccessLost, restoreSession } from './client'
 
 const user = { id: '1', email: 'user@example.test', isAdmin: false }
 const subscriptions: (() => void)[] = []
@@ -19,63 +19,71 @@ afterEach(() => {
 })
 
 describe('session persistence', () => {
-  it('removes a session when its stored user data is malformed', () => {
-    localStorage.setItem(storageKeys.session, JSON.stringify({ accessToken: 'stale-token', user: 'not-a-user' }))
+  it('discards credentials stored by the previous version and restores the current session by cookie', async () => {
+    localStorage.setItem(storageKeys.session, JSON.stringify({ accessToken: 'stale-token', user }))
     const session = useSessionStore()
-
     expect(session.user).toBeNull()
-    expect(session.getToken()).toBeNull()
     expect(localStorage.getItem(storageKeys.session)).toBeNull()
+    const fetchSession = vi.fn().mockResolvedValue(new Response(JSON.stringify(user)))
+    vi.stubGlobal('fetch', fetchSession)
+
+    await restoreSession()
+
+    expect(session.user).toEqual(user)
+    expect(fetchSession).toHaveBeenCalledOnce()
+    expect(fetchSession.mock.calls[0][0]).toBe('/api/auth/me')
+    expect(fetchSession.mock.calls[0][1].headers.has('Authorization')).toBe(false)
   })
 
   it('clears the session after an unauthorized API response', async () => {
     const session = useSessionStore()
-    session.save({ accessToken: 'token', user })
+    session.publish(user)
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 401 })))
 
     const expired = vi.fn()
     subscriptions.push(onSessionExpired(expired))
 
     await expect(api.dashboard()).rejects.toBeInstanceOf(ApiError)
-    expect(session.getToken()).toBeNull()
     expect(session.user).toBeNull()
     expect(expired).toHaveBeenCalledOnce()
   })
 
   it('keeps the session when access is forbidden', async () => {
     const session = useSessionStore()
-    session.save({ accessToken: 'token', user })
+    session.publish(user)
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 403 })))
     const expired = vi.fn()
     subscriptions.push(onSessionExpired(expired))
 
     await expect(api.dashboard()).rejects.toMatchObject({ status: 403 })
-    expect(session.getToken()).toBe('token')
+    expect(session.user).toEqual(user)
     expect(expired).not.toHaveBeenCalled()
   })
 
   it('does not expire a new session when an older request returns 401', async () => {
     const session = useSessionStore()
-    session.save({ accessToken: 'old-token', user })
+    session.publish(user)
     let resolveResponse!: (response: Response) => void
     vi.stubGlobal('fetch', vi.fn().mockImplementation(() => new Promise<Response>(resolve => { resolveResponse = resolve })))
     const expired = vi.fn()
     subscriptions.push(onSessionExpired(expired))
     const request = api.dashboard()
     const nextUser = { id: '2', email: 'other@example.test', isAdmin: false }
-    const nextSession = JSON.stringify({ accessToken: 'new-token', user: nextUser })
-    localStorage.setItem(storageKeys.session, nextSession)
+    localStorage.setItem(storageKeys.sessionRevision, 'new-revision')
     resolveResponse(new Response('', { status: 401 }))
 
     await expect(request).rejects.toMatchObject({ status: 401 })
-    expect(session.getToken()).toBe('new-token')
+    expect(session.revision()).toBe('new-revision')
     expect(expired).not.toHaveBeenCalled()
-    session.syncStorage(new StorageEvent('storage', { key: storageKeys.session, newValue: nextSession }))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(nextUser))))
+    await restoreSession(true)
     expect(session.user).toEqual(nextUser)
   })
 
   it('reports bad login credentials without triggering session expiry', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 401 })))
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(new Response('{"requestToken":"csrf"}'))
+      .mockResolvedValueOnce(new Response('', { status: 401 })))
     const expired = vi.fn()
     subscriptions.push(onSessionExpired(expired))
 
@@ -119,32 +127,34 @@ describe('session persistence', () => {
     expect(parsed.searchParams.get('from')).toBe('2026-01-01')
   })
 
-  it('stores the access token and user as one session', () => {
+  it('keeps the user in memory and publishes only a non-sensitive cross-tab revision', () => {
     const session = useSessionStore()
-    const state = { accessToken: 'token', user }
-    session.save(state)
+    session.publish(user)
 
-    expect(session.getToken()).toBe('token')
     expect(session.user).toEqual(user)
-    expect(JSON.parse(localStorage.getItem(storageKeys.session)!)).toEqual(state)
+    expect(session.revision()).toBeTruthy()
+    expect(localStorage.getItem(storageKeys.session)).toBeNull()
   })
 
   it('notifies about a wallet scoped 404 without expiring the session', async () => {
     const session = useSessionStore()
-    session.save({ accessToken: 'token', user })
+    session.publish(user)
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 404 })))
     const accessLost = vi.fn()
     subscriptions.push(onWalletAccessLost(accessLost))
 
     await expect(api.accounts('wallet-1')).rejects.toMatchObject({ status: 404 })
     expect(accessLost).toHaveBeenCalledWith('wallet-1')
-    expect(session.getToken()).toBe('token')
+    expect(session.user).toEqual(user)
   })
 
   it('redeems an invitation via POST without including its token in the request URL', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{"budgetSpaceId":"wallet-1"}')))
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(new Response('{"requestToken":"csrf"}'))
+      .mockResolvedValueOnce(new Response('{"budgetSpaceId":"wallet-1"}')))
 
     await expect(api.acceptInvite('test-token')).resolves.toEqual({ budgetSpaceId: 'wallet-1' })
     expect(fetch).toHaveBeenCalledWith('/api/budget-spaces/invitations/accept', expect.objectContaining({ method: 'POST', body: '{"token":"test-token"}' }))
+    expect((vi.mocked(fetch).mock.calls[1][1]?.headers as Headers).get('X-CSRF-TOKEN')).toBe('csrf')
   })
 })

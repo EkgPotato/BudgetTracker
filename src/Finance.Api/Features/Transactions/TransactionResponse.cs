@@ -14,7 +14,8 @@ public sealed record TransactionResponse(
     Guid? CategoryId,
     string? CategoryName,
     string? ParentCategoryName = null,
-    Guid Version = default)
+    Guid Version = default,
+    bool CanDuplicateTransfer = false)
 {
     internal static TransactionResponse FromTransaction(FinancialTransaction item)
         => new(item.Id, item.Kind, item.Amount, item.OccurredOn, item.Description, item.AccountId,

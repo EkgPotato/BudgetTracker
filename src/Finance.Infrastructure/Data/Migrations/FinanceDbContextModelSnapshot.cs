@@ -17,7 +17,7 @@ namespace Finance.Infrastructure.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.2")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -206,6 +206,35 @@ namespace Finance.Infrastructure.Data.Migrations
                     b.ToTable("Categories");
                 });
 
+            modelBuilder.Entity("Finance.Domain.Entities.CategoryLimit", b =>
+                {
+                    b.Property<Guid>("BudgetSpaceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Planned")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("BudgetSpaceId", "Month", "CategoryId");
+
+                    b.HasIndex("CategoryId");
+
+                    b.ToTable("CategoryLimits", t =>
+                        {
+                            t.HasCheckConstraint("CK_CategoryLimits_Planned", "[Planned] > 0");
+                        });
+                });
+
             modelBuilder.Entity("Finance.Domain.Entities.FinancialTransaction", b =>
                 {
                     b.Property<Guid>("Id")
@@ -256,6 +285,125 @@ namespace Finance.Infrastructure.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Finance.Domain.Entities.RecurringBill", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BudgetSpaceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsEnded")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BudgetSpaceId");
+
+                    b.ToTable("RecurringBills");
+                });
+
+            modelBuilder.Entity("Finance.Domain.Entities.RecurringBillOccurrence", b =>
+                {
+                    b.Property<Guid>("BillId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("DueOn")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("DecisionVersion")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("TransactionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("BillId", "DueOn");
+
+                    b.HasIndex("RevisionId");
+
+                    b.HasIndex("TransactionId")
+                        .IsUnique()
+                        .HasFilter("[TransactionId] IS NOT NULL");
+
+                    b.ToTable("RecurringBillOccurrences", t =>
+                        {
+                            t.HasCheckConstraint("CK_RecurringBillOccurrences_Status", "([Status] = 1 AND [TransactionId] IS NOT NULL) OR ([Status] IN (0, 2) AND [TransactionId] IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Finance.Domain.Entities.RecurringBillRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<Guid>("BillId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("EffectiveUntil")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("FirstDueOn")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Frequency")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("BillId")
+                        .IsUnique()
+                        .HasFilter("[EffectiveUntil] IS NULL");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("BillId", "EffectiveFrom");
+
+                    b.ToTable("RecurringBillRevisions", t =>
+                        {
+                            t.HasCheckConstraint("CK_RecurringBillRevisions_Amount", "[Amount] > 0");
+
+                            t.HasCheckConstraint("CK_RecurringBillRevisions_EffectiveUntil", "[EffectiveUntil] IS NULL OR [EffectiveUntil] >= [EffectiveFrom]");
+
+                            t.HasCheckConstraint("CK_RecurringBillRevisions_Frequency", "[Frequency] IN (1, 2, 3)");
+                        });
+                });
+
             modelBuilder.Entity("Finance.Domain.Entities.Transfer", b =>
                 {
                     b.Property<Guid>("Id")
@@ -294,6 +442,185 @@ namespace Finance.Infrastructure.Data.Migrations
 
                             t.HasCheckConstraint("CK_Transfers_Different_Accounts", "[SourceAccountId] <> [DestinationAccountId]");
                         });
+                });
+
+            modelBuilder.Entity("Finance.Infrastructure.Data.BillNotificationRule", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<Guid>("BillId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RulesJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("UserId", "BillId");
+
+                    b.HasIndex("BillId");
+
+                    b.ToTable("BillNotificationRules");
+                });
+
+            modelBuilder.Entity("Finance.Infrastructure.Data.NotificationDelivery", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Finished")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset>("RetryAfter")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateOnly>("SendOn")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SendOn");
+
+                    b.ToTable("NotificationDeliveries");
+                });
+
+            modelBuilder.Entity("Finance.Infrastructure.Data.NotificationDevice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Auth")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("Endpoint")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
+                    b.Property<string>("EndpointHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("PublicKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateTimeOffset>("RegisteredAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EndpointHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("NotificationDevices");
+                });
+
+            modelBuilder.Entity("Finance.Infrastructure.Data.NotificationPreference", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<bool>("Email")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("nvarchar(2)");
+
+                    b.Property<bool>("Push")
+                        .HasColumnType("bit");
+
+                    b.Property<TimeOnly>("SendTime")
+                        .HasColumnType("time");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("NotificationPreferences");
+                });
+
+            modelBuilder.Entity("Finance.Infrastructure.Data.PersonalReminder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("DueOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("RulesJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DueOn");
+
+                    b.HasIndex("UserId", "DueOn");
+
+                    b.ToTable("PersonalReminders");
+                });
+
+            modelBuilder.Entity("Finance.Infrastructure.Identity.BrowserSession", b =>
+                {
+                    b.Property<string>("KeyHash")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTimeOffset>("ExpiresAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("KeyHash");
+
+                    b.HasIndex("ExpiresAtUtc");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("BrowserSessions", (string)null);
                 });
 
             modelBuilder.Entity("Finance.Infrastructure.Identity.FinanceUser", b =>
@@ -567,6 +894,23 @@ namespace Finance.Infrastructure.Data.Migrations
                     b.Navigation("ParentCategory");
                 });
 
+            modelBuilder.Entity("Finance.Domain.Entities.CategoryLimit", b =>
+                {
+                    b.HasOne("Finance.Domain.Entities.BudgetSpace", null)
+                        .WithMany()
+                        .HasForeignKey("BudgetSpaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Finance.Domain.Entities.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+                });
+
             modelBuilder.Entity("Finance.Domain.Entities.FinancialTransaction", b =>
                 {
                     b.HasOne("Finance.Domain.Entities.Account", "Account")
@@ -592,6 +936,58 @@ namespace Finance.Infrastructure.Data.Migrations
                     b.Navigation("Transfer");
                 });
 
+            modelBuilder.Entity("Finance.Domain.Entities.RecurringBill", b =>
+                {
+                    b.HasOne("Finance.Domain.Entities.BudgetSpace", null)
+                        .WithMany()
+                        .HasForeignKey("BudgetSpaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Finance.Domain.Entities.RecurringBillOccurrence", b =>
+                {
+                    b.HasOne("Finance.Domain.Entities.RecurringBillRevision", "Revision")
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Finance.Domain.Entities.FinancialTransaction", null)
+                        .WithMany()
+                        .HasForeignKey("TransactionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Revision");
+                });
+
+            modelBuilder.Entity("Finance.Domain.Entities.RecurringBillRevision", b =>
+                {
+                    b.HasOne("Finance.Domain.Entities.Account", "Account")
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Finance.Domain.Entities.RecurringBill", "Bill")
+                        .WithMany()
+                        .HasForeignKey("BillId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Finance.Domain.Entities.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Account");
+
+                    b.Navigation("Bill");
+
+                    b.Navigation("Category");
+                });
+
             modelBuilder.Entity("Finance.Domain.Entities.Transfer", b =>
                 {
                     b.HasOne("Finance.Domain.Entities.Account", "DestinationAccount")
@@ -609,6 +1005,57 @@ namespace Finance.Infrastructure.Data.Migrations
                     b.Navigation("DestinationAccount");
 
                     b.Navigation("SourceAccount");
+                });
+
+            modelBuilder.Entity("Finance.Infrastructure.Data.BillNotificationRule", b =>
+                {
+                    b.HasOne("Finance.Domain.Entities.RecurringBill", null)
+                        .WithMany()
+                        .HasForeignKey("BillId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Finance.Infrastructure.Identity.FinanceUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Finance.Infrastructure.Data.NotificationDevice", b =>
+                {
+                    b.HasOne("Finance.Infrastructure.Identity.FinanceUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Finance.Infrastructure.Data.NotificationPreference", b =>
+                {
+                    b.HasOne("Finance.Infrastructure.Identity.FinanceUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Finance.Infrastructure.Data.PersonalReminder", b =>
+                {
+                    b.HasOne("Finance.Infrastructure.Identity.FinanceUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Finance.Infrastructure.Identity.BrowserSession", b =>
+                {
+                    b.HasOne("Finance.Infrastructure.Identity.FinanceUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>

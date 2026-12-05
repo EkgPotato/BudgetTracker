@@ -1,5 +1,7 @@
 using Finance.Api.Features.Auth.Contracts;
+using Finance.Api.Errors;
 using Finance.Localization;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -8,10 +10,17 @@ namespace Finance.Api.Features.Auth;
 
 [ApiController]
 [Route("api/auth")]
-public sealed class AuthController(IAuthManager manager, AuthRequestValidator validator) : ControllerBase
+public sealed class AuthController(IAuthManager manager, AuthRequestValidator validator, BrowserSessions sessions,
+    IAntiforgery antiforgery, PublicMailQueue mailQueue, EmailDeliveryLimits mailLimits) : ControllerBase
 {
     [AllowAnonymous]
+    [HttpGet("csrf")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public IActionResult Csrf() => Ok(new { requestToken = antiforgery.GetAndStoreTokens(HttpContext).RequestToken });
+
+    [AllowAnonymous]
     [HttpPost("register")]
+    [EnableRateLimiting("public-email")]
     public async Task<IActionResult> Register(RegisterRequest request, CancellationToken cancellationToken)
     {
         var errors = validator.Validate(request);
@@ -37,28 +46,62 @@ public sealed class AuthController(IAuthManager manager, AuthRequestValidator va
 
     [AllowAnonymous]
     [HttpPost("resend-confirmation")]
-    public async Task<IActionResult> ResendConfirmation(ResendConfirmationRequest request,
-        CancellationToken cancellationToken)
+    [EnableRateLimiting("public-email")]
+    public IActionResult ResendConfirmation(ResendConfirmationRequest request)
+        => QueueMail(request, PublicMailKind.Confirmation, "ConfirmationEmailResent");
+
+    [AllowAnonymous]
+    [HttpPost("forgot-password")]
+    [EnableRateLimiting("public-email")]
+    public IActionResult ForgotPassword(ResendConfirmationRequest request)
+        => QueueMail(request, PublicMailKind.PasswordReset, "PasswordResetRequested");
+
+    private IActionResult QueueMail(ResendConfirmationRequest request, PublicMailKind kind, string messageKey)
     {
         var errors = validator.Validate(request);
         if (errors.Count > 0) return ValidationProblem(new ValidationProblemDetails(errors));
-        await manager.ResendConfirmationAsync(request, cancellationToken);
-        return Accepted(new { message = ValidationMessages.Get("ConfirmationEmailResent") });
+        if (mailLimits.TryAcquire(request.Email!, kind.ToString()) && !mailQueue.TryEnqueue(request.Email!, kind))
+            throw new ApiProblemException(StatusCodes.Status429TooManyRequests, "RateLimitExceeded");
+        return Accepted(new { message = ValidationMessages.Get(messageKey) });
+    }
+
+    [AllowAnonymous]
+    [EnableRateLimiting("login")]
+    [HttpPost("reset-password")]
+    public async Task<IActionResult> ResetPassword(ResetPasswordRequest request)
+    {
+        var errors = validator.Validate(request);
+        if (errors.Count > 0) return ValidationProblem(new ValidationProblemDetails(errors));
+        var result = await manager.ResetPasswordAsync(request);
+        return result.Succeeded
+            ? NoContent()
+            : ValidationProblem(new ValidationProblemDetails(IdentityErrorLocalizer.ToValidationErrors(result.Errors)));
     }
 
     [AllowAnonymous]
     [HttpPost("login")]
     [EnableRateLimiting("login")]
-    public async Task<ActionResult<LoginResponse>> Login(LoginRequest request)
+    public async Task<ActionResult<AuthUserResponse>> Login(LoginRequest request, CancellationToken cancellationToken)
     {
         var errors = validator.Validate(request);
         if (errors.Count > 0) return ValidationProblem(new ValidationProblemDetails(errors));
-        var response = await manager.LoginAsync(request);
-        return response is null ? Unauthorized() : Ok(response);
+        var user = await manager.LoginAsync(request);
+        if (user is null) return Unauthorized();
+        await sessions.SignInAsync(HttpContext, user, cancellationToken);
+        return Ok(AuthManager.ToResponse(user));
+    }
+
+    [AllowAnonymous]
+    [HttpPost("logout")]
+    public async Task<IActionResult> Logout(CancellationToken cancellationToken)
+    {
+        await sessions.SignOutAsync(HttpContext, cancellationToken);
+        return NoContent();
     }
 
     [Authorize]
     [HttpGet("me")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<ActionResult<AuthUserResponse>> Me()
     {
         var response = await manager.GetCurrentUserAsync(User);
@@ -78,6 +121,7 @@ public sealed class AuthController(IAuthManager manager, AuthRequestValidator va
 
     [Authorize]
     [HttpPut("email")]
+    [EnableRateLimiting("authenticated-email")]
     public async Task<ActionResult<AuthUserResponse>> ChangeEmail(ChangeEmailRequest request,
         CancellationToken cancellationToken)
     {

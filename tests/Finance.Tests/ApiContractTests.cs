@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
-using System.Net.Http.Headers;
 using System.Net.Mail;
 using System.Text.Json;
 using System;
@@ -10,6 +9,8 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Finance.Api.Services;
+using Finance.Api.Features.Auth;
+using Finance.Infrastructure.Data;
 using Finance.Infrastructure.Identity;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
@@ -44,7 +45,7 @@ public sealed class ApiContractTests : IClassFixture<ApiContractTests.TestApiFac
     [Fact]
     public async Task Register_with_missing_credentials_returns_validation_problem()
     {
-        using var client = factory.CreateClient();
+        using var client = factory.CreateCookieClient();
 
         var response = await client.PostAsJsonAsync("/api/auth/register", new { email = "", password = "" });
 
@@ -68,7 +69,7 @@ public sealed class ApiContractTests : IClassFixture<ApiContractTests.TestApiFac
             Assert.True(result.Succeeded, string.Join(", ", result.Errors.Select(error => error.Description)));
         }
 
-        using var client = factory.CreateClient();
+        using var client = factory.CreateCookieClient();
         var response = await client.PostAsJsonAsync("/api/auth/login", new
         {
             email,
@@ -79,7 +80,7 @@ public sealed class ApiContractTests : IClassFixture<ApiContractTests.TestApiFac
     }
 
     [Fact]
-    public async Task Confirmed_user_can_access_protected_endpoint_with_login_token()
+    public async Task Confirmed_user_can_access_protected_endpoint_with_session_cookie()
     {
         var email = $"confirmed-{Guid.NewGuid():N}@example.test";
         using (var scope = factory.Services.CreateScope())
@@ -94,15 +95,129 @@ public sealed class ApiContractTests : IClassFixture<ApiContractTests.TestApiFac
             Assert.True(result.Succeeded);
         }
 
-        using var client = factory.CreateClient();
-        var login = await client.PostAsJsonAsync("/api/auth/login", new { email, password = "IntegrationPass123!" });
+        using var client = factory.CreateCookieClient();
+        using var login = await client.PostAsJsonAsync("/api/auth/login", new { email, password = "IntegrationPass123!" });
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
         using var content = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", content.RootElement.GetProperty("accessToken").GetString());
+        Assert.False(content.RootElement.TryGetProperty("accessToken", out _));
+        Assert.Equal(email, content.RootElement.GetProperty("email").GetString());
+        Assert.Contains(login.Headers.GetValues("Set-Cookie"), value =>
+            value.StartsWith("PodliczSession=", StringComparison.Ordinal) &&
+            value.Contains("httponly", StringComparison.OrdinalIgnoreCase) &&
+            value.Contains("secure", StringComparison.OrdinalIgnoreCase));
 
         var response = await client.GetAsync("/api/auth/me");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Logout_requires_csrf_and_revokes_the_server_session()
+    {
+        var email = $"logout-{Guid.NewGuid():N}@example.test";
+        await CreateConfirmedUserAsync(factory.Services, email);
+        using var signedIn = factory.CreateCookieClient();
+        using var login = await signedIn.PostAsJsonAsync("/api/auth/login", new { email, password = Password });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var cookie = login.Headers.GetValues("Set-Cookie")
+            .Single(value => value.StartsWith("PodliczSession=", StringComparison.Ordinal)).Split(';')[0];
+
+        using var duplicate = factory.CreateDefaultClient(new Uri("https://localhost"));
+        duplicate.DefaultRequestHeaders.Add("Cookie", cookie);
+        Assert.Equal(HttpStatusCode.BadRequest, (await duplicate.PostAsync("/api/auth/logout", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await duplicate.GetAsync("/api/auth/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await signedIn.PostAsync("/api/auth/logout", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await duplicate.GetAsync("/api/auth/me")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Password_reset_hides_account_existence_and_unlocks_the_account_without_restoring_old_sessions()
+    {
+        var email = $"reset-{Guid.NewGuid():N}@example.test";
+        using var signedIn = await SignInNewUserAsync(email);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<FinanceUser>>();
+            var account = await users.FindByEmailAsync(email);
+            Assert.NotNull(account);
+            account.LockoutEnd = DateTimeOffset.UtcNow.AddMinutes(15);
+            account.AccessFailedCount = 3;
+            Assert.True((await users.UpdateAsync(account)).Succeeded);
+        }
+        using var guest = factory.CreateCookieClient();
+        using var known = await guest.PostAsJsonAsync("/api/auth/forgot-password", new { email });
+        using var unknown = await guest.PostAsJsonAsync("/api/auth/forgot-password",
+            new { email = $"missing-{Guid.NewGuid():N}@example.test" });
+        Assert.Equal(HttpStatusCode.Accepted, known.StatusCode);
+        Assert.Equal(known.StatusCode, unknown.StatusCode);
+        Assert.Equal(await known.Content.ReadAsStringAsync(), await unknown.Content.ReadAsStringAsync());
+        var link = await factory.Email.WaitForResetLink(email);
+        Assert.Equal("/reset-hasla", link.AbsolutePath);
+        Assert.Empty(link.Query);
+        var fragment = QueryHelpers.ParseQuery(link.Fragment.TrimStart('#'));
+        var request = new
+        {
+            userId = fragment["resetUserId"].ToString(),
+            token = fragment["resetToken"].ToString(),
+            newPassword = "ChangedPass123!"
+        };
+        var invalid = new { request.userId, token = "aW52YWxpZA", request.newPassword };
+        Assert.Equal(HttpStatusCode.BadRequest, (await guest.PostAsJsonAsync("/api/auth/reset-password", invalid)).StatusCode);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<FinanceUser>>();
+            var account = await users.FindByIdAsync(request.userId);
+            Assert.NotNull(account);
+            Assert.True(await users.IsLockedOutAsync(account));
+            Assert.Equal(3, account.AccessFailedCount);
+        }
+        Assert.Equal(HttpStatusCode.NoContent, (await guest.PostAsJsonAsync("/api/auth/reset-password", request)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await signedIn.GetAsync("/api/auth/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await guest.PostAsJsonAsync("/api/auth/reset-password", request)).StatusCode);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var account = await scope.ServiceProvider.GetRequiredService<UserManager<FinanceUser>>().FindByIdAsync(request.userId);
+            Assert.NotNull(account);
+            Assert.Null(account.LockoutEnd);
+            Assert.Equal(0, account.AccessFailedCount);
+        }
+        Assert.Equal(HttpStatusCode.OK,
+            (await guest.PostAsJsonAsync("/api/auth/login", new { email, password = request.newPassword })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Server_enforces_the_absolute_browser_session_expiry()
+    {
+        var email = $"expiry-{Guid.NewGuid():N}@example.test";
+        using var signedIn = await SignInNewUserAsync(email);
+        using var scope = factory.Services.CreateScope();
+        var user = await scope.ServiceProvider.GetRequiredService<UserManager<FinanceUser>>().FindByEmailAsync(email);
+        var database = scope.ServiceProvider.GetRequiredService<FinanceDbContext>();
+        var row = database.Set<BrowserSession>().Single(session => session.UserId == user!.Id);
+        database.Entry(row).Property(session => session.ExpiresAtUtc).CurrentValue = DateTimeOffset.UtcNow.AddSeconds(-1);
+        await database.SaveChangesAsync();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await signedIn.GetAsync("/api/auth/me")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Password_reset_rejects_an_expired_link()
+    {
+        using var expiredApp = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.PostConfigure<PasswordResetTokenOptions>(options => options.TokenLifespan = TimeSpan.Zero)));
+        var email = $"expired-reset-{Guid.NewGuid():N}@example.test";
+        await CreateConfirmedUserAsync(expiredApp.Services, email);
+        using var guest = expiredApp.CreateDefaultClient(new Uri("https://localhost"), new CookieAndCsrfHandler());
+        Assert.Equal(HttpStatusCode.Accepted,
+            (await guest.PostAsJsonAsync("/api/auth/forgot-password", new { email })).StatusCode);
+        var link = await factory.Email.WaitForResetLink(email);
+        var fragment = QueryHelpers.ParseQuery(link.Fragment.TrimStart('#'));
+        Assert.Equal(HttpStatusCode.BadRequest, (await guest.PostAsJsonAsync("/api/auth/reset-password", new
+        {
+            userId = fragment["resetUserId"].ToString(),
+            token = fragment["resetToken"].ToString(),
+            newPassword = "ChangedPass123!"
+        })).StatusCode);
     }
 
     [Fact]
@@ -111,7 +226,7 @@ public sealed class ApiContractTests : IClassFixture<ApiContractTests.TestApiFac
         var oldEmail = $"old-{Guid.NewGuid():N}@example.test";
         var newEmail = $"new+{Guid.NewGuid():N}@example.test";
         using var signedIn = await SignInNewUserAsync(oldEmail);
-        using var anonymous = factory.CreateClient();
+        using var anonymous = factory.CreateCookieClient();
 
         using var pending = await signedIn.PutAsJsonAsync("/api/auth/email", new { newEmail, currentPassword = Password });
         Assert.Equal(HttpStatusCode.Accepted, pending.StatusCode);
@@ -153,7 +268,7 @@ public sealed class ApiContractTests : IClassFixture<ApiContractTests.TestApiFac
         var oldEmail = $"current-{Guid.NewGuid():N}@example.test";
         var newEmail = $"unreachable-{Guid.NewGuid():N}@example.test";
         using var signedIn = await SignInNewUserAsync(oldEmail);
-        using var anonymous = factory.CreateClient();
+        using var anonymous = factory.CreateCookieClient();
         factory.Email.FailNextChangeLink(newEmail);
 
         using var response = await signedIn.PutAsJsonAsync("/api/auth/email", new { newEmail, currentPassword = Password });
@@ -205,20 +320,19 @@ public sealed class ApiContractTests : IClassFixture<ApiContractTests.TestApiFac
 
     private async Task<HttpClient> SignInNewUserAsync(string email)
     {
-        using (var scope = factory.Services.CreateScope())
-        {
-            var users = scope.ServiceProvider.GetRequiredService<UserManager<FinanceUser>>();
-            var user = new FinanceUser { UserName = email, Email = email, EmailConfirmed = true };
-            var result = await users.CreateAsync(user, Password);
-            Assert.True(result.Succeeded, string.Join(", ", result.Errors.Select(error => error.Description)));
-        }
-
-        var client = factory.CreateClient();
+        await CreateConfirmedUserAsync(factory.Services, email);
+        var client = factory.CreateCookieClient();
         using var login = await client.PostAsJsonAsync("/api/auth/login", new { email, password = Password });
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
-        var content = await login.Content.ReadFromJsonAsync<JsonElement>();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", content.GetProperty("accessToken").GetString());
         return client;
+    }
+
+    private static async Task CreateConfirmedUserAsync(IServiceProvider services, string email)
+    {
+        using var scope = services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<FinanceUser>>();
+        var result = await users.CreateAsync(new FinanceUser { UserName = email, Email = email, EmailConfirmed = true }, Password);
+        Assert.True(result.Succeeded, string.Join(", ", result.Errors.Select(error => error.Description)));
     }
 
     private static async Task AssertLoginAsync(HttpClient client, string email, HttpStatusCode expected)
@@ -233,11 +347,10 @@ public sealed class ApiContractTests : IClassFixture<ApiContractTests.TestApiFac
 
         public TestApiFactory()
         {
-            Environment.SetEnvironmentVariable(
-                "Jwt__Key",
-                "integration-test-jwt-key-with-at-least-32-characters");
             Environment.SetEnvironmentVariable("Testing__DemoPassword", "IntegrationPass123!");
         }
+
+        internal HttpClient CreateCookieClient() => CreateDefaultClient(new Uri("https://localhost"), new CookieAndCsrfHandler());
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -252,7 +365,11 @@ public sealed class ApiContractTests : IClassFixture<ApiContractTests.TestApiFac
 
     internal sealed class CapturingEmail : IEmailSender
     {
+        public Task SendReminderAsync(string recipient, string name, DateOnly dueOn, string language, string link,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+
         private readonly ConcurrentDictionary<string, Uri> changeLinks = new();
+        private readonly ConcurrentDictionary<string, TaskCompletionSource<Uri>> resetLinks = new();
         private readonly ConcurrentDictionary<string, byte> failedRecipients = new();
         private readonly ConcurrentDictionary<string, TaskCompletionSource> pausedRecipients = new();
 
@@ -284,5 +401,16 @@ public sealed class ApiContractTests : IClassFixture<ApiContractTests.TestApiFac
 
         public Task SendBudgetSpaceInvitationAsync(string recipient, string budgetSpaceName, string link, CancellationToken cancellationToken)
             => throw new NotSupportedException("This fixture does not test wallet invitations.");
+
+        public Task<Uri> WaitForResetLink(string recipient) => ResetLink(recipient).Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        public Task SendPasswordResetAsync(string recipient, string link, CancellationToken cancellationToken)
+        {
+            ResetLink(recipient).TrySetResult(new Uri(link));
+            return Task.CompletedTask;
+        }
+
+        private TaskCompletionSource<Uri> ResetLink(string recipient) =>
+            resetLinks.GetOrAdd(recipient, _ => new TaskCompletionSource<Uri>(TaskCreationOptions.RunContinuationsAsynchronously));
     }
 }

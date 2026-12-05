@@ -3,7 +3,6 @@ using System.Collections.Concurrent;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading;
@@ -172,7 +171,7 @@ public sealed class SharedBudgetSpaceTests(SharedBudgetSpaceTests.TestFactory fa
             }, Password);
             Assert.True(result.Succeeded);
         }
-        var client = factory.CreateClient();
+        var client = factory.CreateCookieClient();
         await SignInClientAsync(client, email);
         return (client, email);
     }
@@ -181,7 +180,7 @@ public sealed class SharedBudgetSpaceTests(SharedBudgetSpaceTests.TestFactory fa
     public async Task A_new_user_can_register_confirm_their_email_and_join_after_onboarding()
     {
         using var owner = (await SignInAsync()).Client;
-        using var guest = factory.CreateClient();
+        using var guest = factory.CreateCookieClient();
         var email = $"new-{Guid.NewGuid():N}@example.test";
         var space = await CreateSpaceAsync(owner, "Home");
         var token = await InviteAsync(owner, space, email, "editor");
@@ -315,8 +314,7 @@ public sealed class SharedBudgetSpaceTests(SharedBudgetSpaceTests.TestFactory fa
 
     private static async Task SignInClientAsync(HttpClient client, string email)
     {
-        var login = await ReadAsync(await client.PostAsJsonAsync("/api/auth/login", new { email, password = Password }), HttpStatusCode.OK);
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.GetProperty("accessToken").GetString());
+        await ReadAsync(await client.PostAsJsonAsync("/api/auth/login", new { email, password = Password }), HttpStatusCode.OK);
     }
 
     private async Task<string> InviteAsync(HttpClient owner, Guid space, string email, string role)
@@ -392,7 +390,6 @@ public sealed class SharedBudgetSpaceTests(SharedBudgetSpaceTests.TestFactory fa
 
         public TestFactory()
         {
-            Environment.SetEnvironmentVariable("Jwt__Key", "integration-test-jwt-key-with-at-least-32-characters");
             Environment.SetEnvironmentVariable("Testing__DemoPassword", Password);
             var sql = Environment.GetEnvironmentVariable("FINANCE_SHARING_TEST_SQL");
             if (sql is not null && !new SqlConnectionStringBuilder(sql).InitialCatalog.StartsWith(
@@ -401,6 +398,8 @@ public sealed class SharedBudgetSpaceTests(SharedBudgetSpaceTests.TestFactory fa
             useSql = sql is not null;
             if (useSql) Environment.SetEnvironmentVariable("ConnectionStrings__FinanceDb", sql);
         }
+
+        internal HttpClient CreateCookieClient() => CreateDefaultClient(new Uri("https://localhost"), new CookieAndCsrfHandler());
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -415,18 +414,26 @@ public sealed class SharedBudgetSpaceTests(SharedBudgetSpaceTests.TestFactory fa
 
     internal sealed class CapturingEmail : IEmailSender
     {
+        public Task SendReminderAsync(string recipient, string name, DateOnly dueOn, string language, string link,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+
         private readonly ConcurrentDictionary<string, string> tokens = new();
         private readonly ConcurrentDictionary<string, (string UserId, string Token)> confirmations = new();
 
         public Task SendConfirmationAsync(string recipient, string link, CancellationToken cancellationToken)
         {
-            var query = QueryHelpers.ParseQuery(new Uri(link).Query);
+            var uri = new Uri(link);
+            Assert.Empty(uri.Query);
+            var query = QueryHelpers.ParseQuery(uri.Fragment.TrimStart('#'));
             confirmations[recipient] = (query["confirmUserId"].ToString(), query["confirmToken"].ToString());
             return Task.CompletedTask;
         }
 
         public Task SendEmailChangeConfirmationAsync(string recipient, string link, CancellationToken cancellationToken)
             => throw new NotSupportedException("This fixture does not test email changes.");
+
+        public Task SendPasswordResetAsync(string recipient, string link, CancellationToken cancellationToken)
+            => throw new NotSupportedException("This fixture does not test password reset.");
 
         public Task SendBudgetSpaceInvitationAsync(string recipient, string budgetSpaceName, string link, CancellationToken cancellationToken)
         {

@@ -21,14 +21,15 @@ public sealed class AuthManager(
     UserManager<FinanceUser> users,
     FinanceDbContext database,
     IOnboardingService onboardingService,
-    IJwtTokenManager tokenManager,
     IEmailSender emailSender,
+    EmailDeliveryLimits mailLimits,
     IOptions<MailpitOptions> mailpitOptions,
     ILogger<AuthManager> logger) : IAuthManager
 {
     public async Task<IdentityResult> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken)
     {
         var normalizedEmail = request.Email!.Trim();
+        mailLimits.Require(normalizedEmail, nameof(PublicMailKind.Confirmation));
         FinanceUser? user = null;
         IdentityResult result;
         if (database.Database.IsRelational())
@@ -50,7 +51,8 @@ public sealed class AuthManager(
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            logger.LogError(exception, "Failed to send registration confirmation for user {UserId}.", user!.Id);
+            logger.LogError("Failed to send registration confirmation for user {UserId} ({ExceptionType}).",
+                user!.Id, exception.GetType().Name);
             await users.DeleteAsync(user);
             return IdentityResult.Failed(new IdentityError
             {
@@ -107,11 +109,12 @@ public sealed class AuthManager(
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            logger.LogWarning(exception, "Failed to resend confirmation for user {UserId}.", user.Id);
+            logger.LogWarning("Failed to resend confirmation for user {UserId} ({ExceptionType}).",
+                user.Id, exception.GetType().Name);
         }
     }
 
-    public async Task<LoginResponse?> LoginAsync(LoginRequest request)
+    public async Task<FinanceUser?> LoginAsync(LoginRequest request)
     {
         var user = await users.FindByEmailAsync(request.Email!.Trim());
         if (user is null || await users.IsLockedOutAsync(user)) return null;
@@ -123,7 +126,35 @@ public sealed class AuthManager(
         await users.ResetAccessFailedCountAsync(user);
         if (!user.EmailConfirmed) return null;
 
-        return new LoginResponse(tokenManager.Create(user), ToResponse(user));
+        return user;
+    }
+
+    public async Task SendPasswordResetAsync(string email, CancellationToken cancellationToken)
+    {
+        var user = await users.FindByEmailAsync(email.Trim());
+        if (user is null || !user.EmailConfirmed) return;
+        var token = EncodeToken(await users.GeneratePasswordResetTokenAsync(user));
+        var link = $"{FrontendOrigin()}/reset-hasla#resetUserId={Uri.EscapeDataString(user.Id)}&resetToken={token}";
+        await emailSender.SendPasswordResetAsync(user.Email!, link, cancellationToken);
+    }
+
+    public async Task<IdentityResult> ResetPasswordAsync(ResetPasswordRequest request)
+    {
+        var user = await users.FindByIdAsync(request.UserId!);
+        if (user is null || !user.EmailConfirmed)
+            return IdentityResult.Failed(new IdentityError { Code = nameof(IdentityErrorDescriber.InvalidToken) });
+
+        string token;
+        try { token = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(request.Token!)); }
+        catch (FormatException)
+        {
+            return IdentityResult.Failed(new IdentityError { Code = nameof(IdentityErrorDescriber.InvalidToken) });
+        }
+
+        // Identity saves these changes together with the password and security stamp after token validation.
+        user.LockoutEnd = null;
+        user.AccessFailedCount = 0;
+        return await users.ResetPasswordAsync(user, token, request.NewPassword!);
     }
 
     public async Task<AuthUserResponse?> GetCurrentUserAsync(ClaimsPrincipal principal)
@@ -172,6 +203,7 @@ public sealed class AuthManager(
         if (existingUser is not null && existingUser.Id != user.Id)
             throw new ApiProblemException(StatusCodes.Status409Conflict, "EmailAlreadyInUse");
 
+        mailLimits.Require(email, "EmailChange");
         var rawToken = await users.GenerateChangeEmailTokenAsync(user, email);
         try
         {
@@ -191,9 +223,7 @@ public sealed class AuthManager(
     {
         var user = await users.GetUserAsync(principal);
         if (user is null) return null;
-        var result = await users.ChangePasswordAsync(user, request.CurrentPassword!, request.NewPassword!);
-        if (result.Succeeded) EnsureSuccess(await users.UpdateSecurityStampAsync(user));
-        return result;
+        return await users.ChangePasswordAsync(user, request.CurrentPassword!, request.NewPassword!);
     }
 
     public async Task<AuthUserResponse?> CompleteOnboardingAsync(
@@ -207,7 +237,7 @@ public sealed class AuthManager(
         return ToResponse(user);
     }
 
-    private static AuthUserResponse ToResponse(FinanceUser user)
+    internal static AuthUserResponse ToResponse(FinanceUser user)
     {
         return new AuthUserResponse(
             user.Id,
@@ -237,23 +267,22 @@ public sealed class AuthManager(
         await emailSender.SendConfirmationAsync(user.Email!, CreateConfirmationLink(user.Id, rawToken), cancellationToken);
     }
 
-    private string CreateConfirmationLink(string userId, string rawToken, string? newEmail = null)
+    private string FrontendOrigin()
     {
         if (!Uri.TryCreate(mailpitOptions.Value.FrontendUrl, UriKind.Absolute, out var frontend) ||
-            frontend.Scheme is not ("http" or "https") || frontend.Query.Length > 0 || frontend.Fragment.Length > 0)
+            frontend.Scheme is not ("http" or "https") || frontend.AbsolutePath != "/" ||
+            frontend.Query.Length > 0 || frontend.Fragment.Length > 0 || frontend.UserInfo.Length > 0)
             throw new InvalidOperationException("Configure an absolute HTTP or HTTPS frontend URL.");
 
-        var token = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(rawToken));
-        var link = $"{frontend.AbsoluteUri.TrimEnd('/')}/auth";
-        var verification = $"confirmUserId={Uri.EscapeDataString(userId)}&confirmToken={token}";
-        return newEmail is null
-            ? $"{link}?{verification}"
-            : $"{link}#{verification}&confirmEmail={Uri.EscapeDataString(newEmail)}";
+        return frontend.GetLeftPart(UriPartial.Authority);
     }
 
-    private static void EnsureSuccess(IdentityResult result)
+    private string CreateConfirmationLink(string userId, string rawToken, string? newEmail = null)
     {
-        if (!result.Succeeded)
-            throw new InvalidOperationException(ValidationMessages.Get("OperationFailed"));
+        var link = $"{FrontendOrigin()}/auth#confirmUserId={Uri.EscapeDataString(userId)}&confirmToken={EncodeToken(rawToken)}";
+        return newEmail is null ? link : $"{link}&confirmEmail={Uri.EscapeDataString(newEmail)}";
     }
+
+    private static string EncodeToken(string token) => WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
+
 }

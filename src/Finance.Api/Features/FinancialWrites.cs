@@ -41,11 +41,17 @@ internal static class FinancialWrites
             await transaction.CommitAsync(token);
             return result;
         }
-        catch (Exception exception) when (exception is SqlException { Number: 1205 } or
-            DbUpdateException { InnerException: SqlException { Number: 1205 } })
+        catch (Exception exception) when (IsSqlDeadlock(exception))
         {
             throw new ApiProblemException(StatusCodes.Status409Conflict, "CategoryConcurrentChange", exception);
         }
+    }
+
+    private static bool IsSqlDeadlock(Exception? exception)
+    {
+        for (var cause = exception; cause is not null; cause = cause.InnerException)
+            if (cause is SqlException { Number: 1205 }) return true;
+        return false;
     }
 
     private static async Task<TResult> RunInMemoryAsync<TResult>(Func<Task<TResult>> action, CancellationToken token)

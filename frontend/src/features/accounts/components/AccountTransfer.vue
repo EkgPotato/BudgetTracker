@@ -1,21 +1,28 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ElOptionGroup } from 'element-plus'
-import { api, apiErrorMessage } from '@/shared/api/client'
+import { ElCheckbox, ElOptionGroup } from 'element-plus'
+import { api, apiErrorMessage, type TransferCopy } from '@/shared/api/client'
 import { appEvents } from '@/shared/lib/appEvents'
 import { localDateInputValue } from '@/shared/lib/date'
 import { t } from '@/shared/i18n/index'
 import type { TransferAccount } from '@/shared/api/types'
 import '@/shared/i18n/locales/operationMessages'
-const emit = defineEmits<{ transferred: [] }>()
-const props = defineProps<{ budgetSpaceId?: string }>()
+const emit = defineEmits<{ transferred: []; busy: [value: boolean]; cancel: [] }>()
+const props = defineProps<{ budgetSpaceId?: string; copy?: TransferCopy }>()
 
 const accounts = ref<TransferAccount[]>([])
 const done = ref('')
 const error = ref('')
 const refreshWarning = ref('')
 const busy = ref(false)
-const form = ref({ sourceAccountId: '', destinationAccountId: '', amount: 0, occurredOn: localDateInputValue(), description: '' })
+const form = ref({
+  sourceAccountId: props.copy?.sourceAccountId ?? '',
+  destinationAccountId: props.copy?.destinationAccountId ?? '',
+  amount: props.copy?.amount ?? 0,
+  occurredOn: localDateInputValue(),
+  description: props.copy?.description ?? '',
+  shareNote: props.copy?.shareNote ?? true,
+})
 const groups = computed(() => {
   const byWallet = new Map<string, { id: string; name: string; accounts: TransferAccount[] }>()
   for (const account of accounts.value) {
@@ -35,10 +42,10 @@ async function load(): Promise<void> {
   if (version !== loadVersion) return
   accounts.value = loaded
   if (!loaded.some(account => account.id === form.value.sourceAccountId))
-    form.value.sourceAccountId = (loaded.find(account => account.budgetSpaceId === props.budgetSpaceId) ?? loaded[0])?.id ?? ''
+    form.value.sourceAccountId = props.copy ? '' : (loaded.find(account => account.budgetSpaceId === props.budgetSpaceId) ?? loaded[0])?.id ?? ''
   if (!loaded.some(account => account.id === form.value.destinationAccountId && account.id !== form.value.sourceAccountId)) {
     const source = loaded.find(account => account.id === form.value.sourceAccountId)
-    form.value.destinationAccountId = loaded.find(account => account.budgetSpaceId === source?.budgetSpaceId && account.id !== source?.id)?.id ?? ''
+    form.value.destinationAccountId = props.copy ? '' : loaded.find(account => account.budgetSpaceId === source?.budgetSpaceId && account.id !== source?.id)?.id ?? ''
   }
 }
 function swapAccounts(): void { [form.value.sourceAccountId, form.value.destinationAccountId] = [form.value.destinationAccountId, form.value.sourceAccountId] }
@@ -52,18 +59,24 @@ async function save(): Promise<void> {
   if (!form.value.sourceAccountId || !form.value.destinationAccountId) { error.value = t('finance.transfer.missingAccounts'); return }
   if (!Number.isFinite(form.value.amount) || form.value.amount < 0.01) { error.value = t('finance.transfer.invalidAmount'); return }
   busy.value = true
-  try { await api.createTransfer({ ...form.value, shareNote: true }) } catch (caughtError: unknown) {
-    error.value = apiErrorMessage(caughtError, t('finance.transfer.createError'))
-    await load().catch(() => undefined)
+  emit('busy', true)
+  try {
+    try { await api.createTransfer({ ...form.value }) } catch (caughtError: unknown) {
+      error.value = apiErrorMessage(caughtError, t('finance.transfer.createError'))
+      await load().catch(() => undefined)
+      return
+    }
+    done.value = t('finance.transfer.created')
+    form.value.amount = 0
+    form.value.description = ''
+    emit('transferred')
+    if (!props.copy) {
+      try { await load() } catch { refreshWarning.value = t('operations.refreshFailed') }
+    }
+  } finally {
     busy.value = false
-    return
+    emit('busy', false)
   }
-  done.value = t('finance.transfer.created')
-  form.value.amount = 0
-  form.value.description = ''
-  emit('transferred')
-  try { await load() } catch { refreshWarning.value = t('operations.refreshFailed') }
-  finally { busy.value = false }
 }
 
 function refreshAccounts(): void { void load().catch(caughtError => { error.value = apiErrorMessage(caughtError, t('finance.transfer.loadError')) }) }
@@ -80,8 +93,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="transfer-layout">
-    <aside class="transfer-intro">
+  <section :class="copy ? 'transfer-copy' : 'transfer-layout'">
+    <aside v-if="!copy" class="transfer-intro">
       <span class="transfer-kicker">{{ t('finance.transfer.kicker') }}</span>
       <h2>{{ t('finance.transfer.title') }}</h2>
       <p>{{ t('finance.transfer.subtitle') }}</p>
@@ -91,8 +104,8 @@ onBeforeUnmount(() => {
       </div>
     </aside>
 
-    <section class="transfer-card" aria-labelledby="transfer-form-title">
-      <div class="transfer-card-header">
+    <section :class="{ 'transfer-card': !copy }" :aria-labelledby="copy ? undefined : 'transfer-form-title'">
+      <div v-if="!copy" class="transfer-card-header">
         <div>
           <span class="section-eyebrow">{{ t('finance.transfer.formKicker') }}</span>
           <h2 id="transfer-form-title">{{ t('finance.transfer.formTitle') }}</h2>
@@ -124,19 +137,22 @@ onBeforeUnmount(() => {
         <div class="transfer-details">
           <label>
             <span>{{ t('finance.transfer.amount') }}</span>
-            <el-input v-model.number="form.amount" type="number" step="0.01"><template #suffix>{{ t('finance.transfer.currency') }}</template></el-input>
+            <el-input v-model.number="form.amount" type="number" step="0.01" :disabled="busy"><template #suffix>{{ t('finance.transfer.currency') }}</template></el-input>
           </label>
-          <label><span>{{ t('finance.transfer.date') }}</span><el-date-picker v-model="form.occurredOn" type="date" value-format="YYYY-MM-DD" /></label>
+          <label><span>{{ t('finance.transfer.date') }}</span><el-date-picker v-model="form.occurredOn" type="date" value-format="YYYY-MM-DD" :disabled="busy" /></label>
         </div>
 
         <label class="description-field">
           <span>{{ t('sharing.transferNote') }} <em>{{ t('finance.transfer.optional') }}</em></span>
-          <el-input v-model.trim="form.description" :placeholder="t('finance.transfer.descriptionPlaceholder')" aria-describedby="transfer-note-hint" :disabled="busy" />
-          <span id="transfer-note-hint" class="muted">{{ t('sharing.transferNoteHint') }}</span>
+          <el-input v-model.trim="form.description" :placeholder="t('finance.transfer.descriptionPlaceholder')"
+            :aria-describedby="form.shareNote ? 'transfer-note-hint' : undefined" :disabled="busy" />
+          <span v-if="form.shareNote" id="transfer-note-hint" class="muted">{{ t('sharing.transferNoteHint') }}</span>
         </label>
+        <ElCheckbox v-if="copy" v-model="form.shareNote" :disabled="busy">{{ t('transactionTools.shareTransferNote') }}</ElCheckbox>
         <p v-if="error" class="notice">{{ error }}</p>
         <p v-if="refreshWarning" class="notice" role="alert">{{ refreshWarning }}</p>
         <div class="transfer-actions">
+          <el-button v-if="copy" :disabled="busy" @click="emit('cancel')">{{ t('finance.transactions.cancel') }}</el-button>
           <el-button type="primary" native-type="submit" class="transfer-submit" :disabled="busy || accounts.length < 2 || !form.sourceAccountId || !form.destinationAccountId">{{ busy ? t('finance.transfer.saving') : t('finance.transfer.submit') }}</el-button>
           <p v-if="done" class="success">{{ done }}</p>
         </div>

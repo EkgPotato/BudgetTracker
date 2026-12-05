@@ -16,6 +16,7 @@ public static class IdentityErrorLocalizer
             "PasswordRequiresNonAlphanumeric" => ValidationMessages.Get("PasswordRequiresNonAlphanumeric"),
             "DuplicateEmail" or "DuplicateUserName" => ValidationMessages.Get("EmailAlreadyInUse"),
             "EmailDeliveryFailed" => ValidationMessages.Get("EmailDeliveryFailed"),
+            "InvalidToken" => ValidationMessages.Get("PasswordResetLinkInvalid"),
             _ => ValidationMessages.Get("OperationFailed")
         };
     }

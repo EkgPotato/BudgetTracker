@@ -1,6 +1,7 @@
 using Finance.Api.Api;
 using Finance.Api.Errors;
 using Finance.Api.Features.BudgetSpaces;
+using Finance.Api.Features.Transfers;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Finance.Api.Features.Transactions;
@@ -29,6 +30,13 @@ public sealed class TransactionsController(TransactionsService transactions, Bud
     {
         var transaction = await transactions.CreateTransactionAsync(UserId, request, token);
         return transaction is null ? NotFound() : Created($"/api/transactions/{transaction.Id}", TransactionResponse.FromTransaction(transaction));
+    }
+
+    [HttpGet("{transactionId:guid}/transfer-copy")]
+    public async Task<ActionResult<TransferCopyResponse>> GetTransferCopy(Guid transactionId, CancellationToken token)
+    {
+        var copy = await transactions.GetTransferCopyAsync(UserId, transactionId, token);
+        return copy is null ? NotFound() : Ok(copy);
     }
 
     [HttpPut("{transactionId:guid}")]
