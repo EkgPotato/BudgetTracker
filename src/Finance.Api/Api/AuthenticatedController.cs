@@ -9,6 +9,6 @@ namespace Finance.Api.Api;
 [Authorize]
 public abstract class AuthenticatedController : ControllerBase
 {
-    protected string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub")
-        ?? throw new ApiProblemException(StatusCodes.Status401Unauthorized, "InvalidToken");
+    protected string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)
+        ?? throw new ApiProblemException(StatusCodes.Status401Unauthorized, ApiErrorCodes.MissingUserIdentifier);
 }

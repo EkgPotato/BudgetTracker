@@ -1,4 +1,4 @@
-using Finance.Api.Api;
+using Finance.Api.Auth;
 using Finance.Api.Features.BudgetSpaces;
 using Microsoft.AspNetCore.Mvc;
 
