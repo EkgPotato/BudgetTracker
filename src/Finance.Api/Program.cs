@@ -1,10 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Security.Claims;
 using System.Globalization;
 using System.Net;
-using System.Threading.RateLimiting;
-using Finance.Api.Configuration;
+using Finance.Api.Configuration.AuthRateLimit;
+using Finance.Api.Configuration.Smtp;
 using Finance.Api.Errors;
 using Finance.Api.Features;
 using Finance.Api.Features.Accounts;
@@ -19,16 +18,13 @@ using Finance.Api.Features.Transfers;
 using Finance.Api.Services;
 using Finance.Infrastructure.Data;
 using Finance.Infrastructure.Identity;
-using Finance.Localization;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 if (builder.Environment.IsEnvironment("Testing"))
@@ -50,15 +46,7 @@ else
 var production = builder.Environment.IsProduction();
 var trustedProxy = builder.Configuration["ReverseProxy:KnownProxy"];
 var keyPath = builder.Configuration["DataProtection:KeyPath"];
-var mailSection = builder.Configuration.GetSection(production ? "Smtp" : "Mailpit");
-builder.Services.AddOptions<SmtpOptions>().Bind(mailSection).Validate(mail => !production ||
-    mail.UseSsl && !string.IsNullOrWhiteSpace(mail.User) && !string.IsNullOrWhiteSpace(mail.Password) &&
-    !string.IsNullOrWhiteSpace(mail.Host) && !mail.Host.Equals("mailpit", StringComparison.OrdinalIgnoreCase) &&
-    !string.IsNullOrWhiteSpace(mail.From) &&
-    mail.Port is > 0 and <= 65535 && mail.TimeoutSeconds > 0 &&
-    Uri.TryCreate(mail.FrontendUrl, UriKind.Absolute, out var origin) && origin.Scheme == "https" &&
-    origin.AbsolutePath == "/" && origin.UserInfo.Length == 0 && origin.Query.Length == 0 && origin.Fragment.Length == 0,
-    "Configure an authenticated STARTTLS SMTP service and a public HTTPS origin for production.").ValidateOnStart();
+builder.Services.AddSmtpOptions(builder.Configuration, production);
 
 if (production && string.IsNullOrWhiteSpace(keyPath))
     throw new InvalidOperationException("Configure a persistent DataProtection:KeyPath in production.");
@@ -133,45 +121,7 @@ builder.Services.AddAntiforgery(options =>
     options.Cookie.SecurePolicy = production ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
 });
 builder.Services.AddAuthorization();
-builder.Services.AddOptions<AuthRateLimitOptions>().BindConfiguration("AuthRateLimits")
-    .Validate(limits => limits.PublicEmailRequests > 0 && limits.AuthenticatedEmailRequests > 0 && limits.RecipientDeliveries > 0,
-        "Auth rate limits must be positive.").ValidateOnStart();
-builder.Services.AddRateLimiter(options =>
-{
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.OnRejected = async (rejection, token) =>
-    {
-        if (rejection.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
-            rejection.HttpContext.Response.Headers.RetryAfter =
-                Math.Ceiling(retryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
-        await rejection.HttpContext.Response.WriteAsJsonAsync(new ProblemDetails
-        {
-            Status = StatusCodes.Status429TooManyRequests,
-            Detail = ValidationMessages.Get("RateLimitExceeded"),
-            Extensions = { ["code"] = "RateLimitExceeded" }
-        }, options: null, contentType: "application/problem+json", cancellationToken: token);
-    };
-    options.AddPolicy("login", LimitAuthAttempts);
-    options.AddPolicy("reset-link", LimitAuthAttempts);
-    options.AddPolicy("public-email", context => RateLimitPartition.GetFixedWindowLimiter(
-        ClientAddress(context), _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = context.RequestServices.GetRequiredService<IOptions<AuthRateLimitOptions>>().Value.PublicEmailRequests,
-            Window = TimeSpan.FromMinutes(15),
-            QueueLimit = 0
-        }));
-    options.AddPolicy("authenticated-email", context =>
-    {
-        var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (userId is null) return RateLimitPartition.GetNoLimiter("anonymous");
-        return RateLimitPartition.GetFixedWindowLimiter(userId, _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = context.RequestServices.GetRequiredService<IOptions<AuthRateLimitOptions>>().Value.AuthenticatedEmailRequests,
-            Window = TimeSpan.FromMinutes(15),
-            QueueLimit = 0
-        });
-    });
-});
+builder.Services.AddAuthRateLimits();
 builder.Services.AddLocalization();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
@@ -182,7 +132,6 @@ builder.Services.AddOpenApi();
 builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
 builder.Services.AddSingleton<PublicMailQueue>();
 builder.Services.AddHostedService(services => services.GetRequiredService<PublicMailQueue>());
-builder.Services.AddSingleton<EmailDeliveryLimits>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<BudgetSpaceSharingService>();
 builder.Services.AddScoped<IAuthManager, AuthManager>();
@@ -249,17 +198,5 @@ app.Use(async (context, next) =>
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 app.MapControllers();
 app.Run();
-
-static string ClientAddress(HttpContext context) => context.Connection.RemoteIpAddress?.MapToIPv6().ToString() ?? "unknown";
-
-static RateLimitPartition<string> LimitAuthAttempts(HttpContext context) => RateLimitPartition.GetFixedWindowLimiter(
-    ClientAddress(context),
-    _ => new FixedWindowRateLimiterOptions
-    {
-        PermitLimit = 20,
-        Window = TimeSpan.FromMinutes(1),
-        QueueLimit = 0,
-        AutoReplenishment = true
-    });
 
 public partial class Program;

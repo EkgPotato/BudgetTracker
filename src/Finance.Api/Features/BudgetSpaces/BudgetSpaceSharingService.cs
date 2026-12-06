@@ -1,7 +1,7 @@
 using System.Net.Mail;
 using System.Security.Cryptography;
 using System.Text;
-using Finance.Api.Configuration;
+using Finance.Api.Configuration.Smtp;
 using Finance.Api.Errors;
 using Finance.Api.Features.Auth;
 using Finance.Api.Services;

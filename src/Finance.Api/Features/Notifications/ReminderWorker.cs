@@ -1,4 +1,4 @@
-using Finance.Api.Configuration;
+using Finance.Api.Configuration.Smtp;
 using Finance.Api.Features.BudgetPlanning;
 using Finance.Api.Services;
 using Finance.Infrastructure.Data;

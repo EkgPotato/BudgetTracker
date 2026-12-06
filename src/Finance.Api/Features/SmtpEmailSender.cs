@@ -3,7 +3,7 @@ using System.Net.Mail;
 using System.Globalization;
 using System.Net.Mime;
 using System.Text;
-using Finance.Api.Configuration;
+using Finance.Api.Configuration.Smtp;
 using Finance.Api.Services;
 using Finance.Localization;
 using Microsoft.Extensions.Options;

@@ -1,5 +1,5 @@
 using System.Threading.RateLimiting;
-using Finance.Api.Configuration;
+using Finance.Api.Configuration.AuthRateLimit;
 using Finance.Api.Errors;
 using Microsoft.Extensions.Options;
 
