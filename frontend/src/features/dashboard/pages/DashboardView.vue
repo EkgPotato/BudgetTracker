@@ -11,6 +11,7 @@ import { operationClass, operationIcon, operationLabel, operationSign } from '@/
 import { storeToRefs } from 'pinia'
 import { useBudgetSpace } from '@/features/wallet/stores/budgetSpace'
 import MonthlyLimitsPanel from '../components/MonthlyLimitsPanel.vue'
+import DescriptionTooltip from '@/shared/ui/DescriptionTooltip.vue'
 const data = ref<Dashboard>(); const error = ref('')
 const report = ref<DateRangeReport>()
 const categoryBreakdown = computed(() => (report.value?.categories ?? [])
@@ -51,7 +52,21 @@ onMounted(() => { void load() })
   <section class="stats" v-if="data"><article><span>{{ t('finance.dashboard.totalBalance') }}</span><strong>{{ formatMoney(data.totalBalance) }}</strong><small>{{ t('finance.dashboard.activeAccounts') }}</small></article><article><span>{{ t('finance.dashboard.monthlyIncome') }}</span><strong class="positive">{{ formatMoney(data.incomeThisMonth) }}</strong><small>{{ t('finance.dashboard.actualIncome') }}</small></article><article><span>{{ t('finance.dashboard.monthlyExpenses') }}</span><strong class="negative">{{ formatMoney(data.expenseThisMonth) }}</strong><small>{{ t('finance.dashboard.actualExpenses') }}</small></article></section>
   <MonthlyLimitsPanel v-if="activeId" :key="activeId" :wallet-id="activeId" />
   <section class="panel overview-chart" v-if="data"><h2>{{ t('finance.transactions.largestExpenseCategories') }}</h2><p class="muted">{{ t('finance.dashboard.monthlyExpenses') }}</p><p v-if="analyticsLoading" class="muted" role="status">{{ t('operations.analyticsLoading') }}</p><div v-else-if="analyticsError" class="notice" role="alert">{{ t('operations.analyticsFailed') }} <el-button @click="loadAnalytics">{{ t('operations.retry') }}</el-button></div><div v-else-if="analytics.categoryBreakdown.value.length" class="chart-scroll"><div class="chart-columns" role="list" :aria-label="t('finance.transactions.largestExpenseCategories')"><div v-for="entry in analytics.categoryBreakdown.value" :key="entry.name" class="chart-column" role="listitem"><strong>{{ formatMoney(entry.cents / 100) }}</strong><div class="chart-column-area"><span :style="{ height: `${entry.cents / analytics.maxCategoryCents.value * 100}%` }"></span></div><span class="chart-label">{{ entry.name }}</span></div></div></div><p v-else class="empty">{{ t('finance.transactions.noExpenses') }}</p></section>
-  <section class="grid two" v-if="data"><article class="panel"><div class="panel-title"><h2>{{ t('finance.dashboard.yourAccounts') }}</h2><RouterLink to="/konta">{{ t('finance.dashboard.viewAll') }}</RouterLink></div><div class="account-row" v-for="account in data.accounts" :key="account.id"><span class="account-icon">▣</span><span>{{ account.name }}<small>{{ accountTypeLabel(account.type) }}</small></span><strong>{{ formatMoney(account.balance) }}</strong></div></article><article class="panel"><div class="panel-title"><h2>{{ t('finance.dashboard.recentTransactions') }}</h2><RouterLink to="/transakcje">{{ t('finance.dashboard.fullHistory') }}</RouterLink></div><div class="transaction-row" v-for="transaction in data.recentTransactions" :key="transaction.id"><span class="round-icon" :class="operationClass(transaction.kind)" aria-hidden="true">{{ operationIcon(transaction.kind) }}</span><span>{{ transaction.description || transaction.categoryName || operationLabel(transaction.kind) }}<small>{{ operationLabel(transaction.kind) }} · {{ transaction.accountName }} · {{ transaction.occurredOn }}</small></span><strong :class="operationClass(transaction.kind)">{{ operationSign(transaction.kind) }}{{ formatMoney(transaction.amount) }}</strong></div></article></section>
+  <section v-if="data" class="grid two">
+    <article class="panel"><div class="panel-title"><h2>{{ t('finance.dashboard.yourAccounts') }}</h2><RouterLink to="/accounts">{{ t('finance.dashboard.viewAll') }}</RouterLink></div><div class="account-row" v-for="account in data.accounts" :key="account.id"><span class="account-icon">▣</span><span>{{ account.name }}<small>{{ accountTypeLabel(account.type) }}</small></span><strong>{{ formatMoney(account.balance) }}</strong></div></article>
+    <article class="panel">
+      <div class="panel-title"><h2>{{ t('finance.dashboard.recentTransactions') }}</h2><RouterLink to="/transactions">{{ t('finance.dashboard.fullHistory') }}</RouterLink></div>
+      <div v-for="transaction in data.recentTransactions" :key="transaction.id" class="transaction-row">
+        <span class="round-icon" :class="operationClass(transaction.kind)" aria-hidden="true">{{ operationIcon(transaction.kind) }}</span>
+        <span>
+          {{ transaction.categoryName || operationLabel(transaction.kind) }}
+          <DescriptionTooltip :description="transaction.description" />
+          <small>{{ operationLabel(transaction.kind) }} · {{ transaction.accountName }} · {{ transaction.occurredOn }}</small>
+        </span>
+        <strong :class="operationClass(transaction.kind)">{{ operationSign(transaction.kind) }}{{ formatMoney(transaction.amount) }}</strong>
+      </div>
+    </article>
+  </section>
   <div v-else class="loading">{{ t('finance.dashboard.loading') }}</div>
 </template></template>
 <style scoped>

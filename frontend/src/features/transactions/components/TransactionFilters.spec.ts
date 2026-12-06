@@ -4,9 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TransactionFilters } from '../composables/useTransactions'
 import TransactionFiltersView from './TransactionFilters.vue'
 
-async function openFilters() {
+async function openFilters(narrowScreen = true) {
   vi.stubGlobal('matchMedia', () => ({
-    matches: true,
+    matches: narrowScreen,
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   }))
@@ -22,8 +22,6 @@ async function openFilters() {
     global: {
       stubs: {
         ElButton: defineComponent({ template: '<button type="button"><slot /></button>' }),
-        ElDatePicker: true,
-        ElPopover: true,
         ElSelect: true,
         ElOption: true,
         ElTreeSelect: true,
@@ -70,6 +68,33 @@ describe('mobile transaction date filter', () => {
     await wrapper.get('.app-dialog-actions button').trigger('click')
 
     expect([filters.from, filters.to]).toEqual(['2026-03-01', '2026-03-31'])
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+})
+
+describe('desktop transaction date filter', () => {
+  it('keeps the calendar open across both clicks and applies the selected range on submit', async () => {
+    const { wrapper, filters } = await openFilters(false)
+    await wrapper.get('.date-trigger').trigger('click')
+    const [march, april] = wrapper.findAll('.el-date-table')
+    const findDay = (month: typeof march, day: string) =>
+      month!.findAll('td.available').find(cell => cell.text() === day)!
+
+    await findDay(march, '28').trigger('click')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
+    expect(wrapper.get('.app-dialog-actions button:last-child').attributes('disabled')).toBeDefined()
+    expect([filters.from, filters.to]).toEqual(['2026-03-01', '2026-03-31'])
+
+    await findDay(april, '3').trigger('click')
+    expect(wrapper.get('.app-dialog-actions button:last-child').attributes('disabled')).toBeUndefined()
+    expect(wrapper.findAll('input[type="date"]').map(field => (field.element as HTMLInputElement).value))
+      .toEqual(['2026-03-28', '2026-04-03'])
+    expect([filters.from, filters.to]).toEqual(['2026-03-01', '2026-03-31'])
+
+    await wrapper.get('form').trigger('submit')
+
+    expect([filters.from, filters.to]).toEqual(['2026-03-28', '2026-04-03'])
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
     wrapper.unmount()
   })

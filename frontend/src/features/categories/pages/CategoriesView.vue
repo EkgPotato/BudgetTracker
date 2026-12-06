@@ -13,6 +13,7 @@ import '@/shared/i18n/locales/operationMessages'
 const categories = ref<Category[]>([])
 const error = ref('')
 const search = ref('')
+const kindFilter = ref<TransactionKind | ''>('')
 const busy = ref(false)
 const saved = ref('')
 const editing = ref<Category | null>(null)
@@ -28,6 +29,8 @@ const normalizedSearch = computed(() => search.value.trim().toLocaleLowerCase(lo
 function children(parentId: string): Category[] { return scoped.value.filter(category => category.parentCategoryId === parentId).sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, locale.value)) }
 function isVisible(category: Category): boolean { const query = normalizedSearch.value; return !query || category.name.toLocaleLowerCase(locale.value).includes(query) || children(category.id).some(child => child.name.toLocaleLowerCase(locale.value).includes(query)) }
 function visibleChildren(category: Category): Category[] { const query = normalizedSearch.value; return !query || category.name.toLocaleLowerCase(locale.value).includes(query) ? children(category.id) : children(category.id).filter(child => child.name.toLocaleLowerCase(locale.value).includes(query)) }
+const visibleCategories = computed(() => mainCategories.value.filter(category =>
+  (!kindFilter.value || category.appliesTo === kindFilter.value) && isVisible(category)))
 function categoryActions(category: Category) {
   return [
     { label: t('finance.categories.edit'), run: () => edit(category) },
@@ -46,7 +49,13 @@ async function save(): Promise<void> {
   error.value = ''; saved.value = ''; busy.value = true
   const request = { ...form.value, budgetSpaceId: activeId.value, parentCategoryId: form.value.parentCategoryId || null, sortOrder: editing.value?.sortOrder ?? categories.value.length }
   try { if (editing.value) await api.updateCategory(editing.value.id, request); else await api.createCategory(request); reset(); saved.value = t('operations.categorySaved'); await load() }
-  catch (caught: unknown) { showWriteError(caught) }
+  catch (caught: unknown) {
+    if (caught instanceof ApiError && caught.code === 'CategoryNameAlreadyExists') {
+      error.value = t(request.parentCategoryId ? 'finance.categories.duplicateChild' : 'finance.categories.duplicateRoot')
+    } else {
+      showWriteError(caught)
+    }
+  }
   finally { busy.value = false }
 }
 function remove(category: Category): void {
@@ -73,14 +82,22 @@ onMounted(() => { void load().catch(caught => { error.value = apiErrorMessage(ca
   <div class="categories-grid">
     <section class="panel">
       <div class="panel-title"><div><h2>{{ t('finance.categories.mainCategories') }}</h2><p class="muted">{{ t('finance.categories.searchHint') }}</p></div></div>
-      <label class="category-search"><span class="sr-only">{{ t('finance.categories.searchLabel') }}</span><input v-model.trim="search" type="search" :placeholder="t('finance.categories.searchPlaceholder')"></label>
-      <div v-if="mainCategories.filter(isVisible).length" class="category-tree">
-        <article v-for="category in mainCategories.filter(isVisible)" :key="category.id" class="category-group" :class="category.appliesTo">
+      <div class="category-filters">
+        <el-input v-model.trim="search" type="search"
+          :aria-label="t('finance.categories.searchLabel')" :placeholder="t('finance.categories.searchPlaceholder')" />
+        <el-select v-model="kindFilter" :aria-label="t('finance.categories.filterKind')" :empty-values="[null, undefined]">
+          <el-option value="" :label="t('finance.categories.allKinds')" />
+          <el-option value="expense" :label="t('finance.categories.expenseKind')" />
+          <el-option value="income" :label="t('finance.categories.incomeKind')" />
+        </el-select>
+      </div>
+      <div v-if="visibleCategories.length" class="category-tree">
+        <article v-for="category in visibleCategories" :key="category.id" class="category-group" :class="category.appliesTo">
           <div class="category-main">
             <div><strong>{{ category.name }}</strong><small>{{ category.appliesTo === 'expense' ? '− ' : '+ ' }}{{ category.appliesTo === 'expense' ? t('finance.categories.expense') : t('finance.categories.income') }}<template v-if="category.description"> · {{ category.description }}</template></small></div>
             <RowActions v-if="isOwner" :row-name="category.name" :actions="categoryActions(category)" :disabled="busy" />
           </div>
-          <ul v-if="children(category.id).length">
+          <ul v-if="visibleChildren(category).length">
             <li v-for="child in visibleChildren(category)" :key="child.id">
               <i>↳</i><span>{{ child.name }}<small v-if="child.description"> · {{ child.description }}</small></span>
               <RowActions v-if="isOwner" :row-name="child.name" :actions="categoryActions(child)" :disabled="busy" />
@@ -150,13 +167,11 @@ onMounted(() => { void load().catch(caught => { error.value = apiErrorMessage(ca
   gap: 18px;
 }
 
-.category-search {
-  display: block;
+.category-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(112px, 30%, 144px);
+  gap: 8px;
   margin-top: 18px;
-}
-
-.category-search input {
-  width: 100%;
 }
 
 .category-tree {
@@ -227,14 +242,6 @@ onMounted(() => { void load().catch(caught => { error.value = apiErrorMessage(ca
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-}
-
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0,0,0,0);
 }
 
 @media(max-width:800px) {

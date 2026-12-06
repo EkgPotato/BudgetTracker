@@ -1,5 +1,5 @@
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
-import { api } from '@/shared/api/client'
+import { api, type TransactionSort } from '@/shared/api/client'
 import { dateRangeForPreset, type DateRangePreset } from '@/shared/lib/dateRange'
 import { t } from '@/shared/i18n/index'
 import { storeToRefs } from 'pinia'
@@ -26,6 +26,7 @@ interface UseTransactionsReturn {
   categories: Ref<Category[]>
   filters: Ref<TransactionFilters>
   datePreset: Ref<DateRangePreset>
+  sort: Ref<TransactionSort | null>
   filteredItems: ComputedRef<Transaction[]>
   incomeCents: ComputedRef<number>
   expenseCents: ComputedRef<number>
@@ -50,6 +51,7 @@ export function useTransactions(): UseTransactionsReturn {
   const categories = ref<Category[]>([])
   const filters = ref<TransactionFilters>(emptyFilters())
   const datePreset = ref<DateRangePreset>('month')
+  const sort = ref<TransactionSort | null>(null)
   const total = ref(0)
   const page = ref(1)
   const pageSize = 25
@@ -115,6 +117,7 @@ export function useTransactions(): UseTransactionsReturn {
       from: filters.value.from, to: filters.value.to,
       kinds: filters.value.kinds, accountIds: filters.value.accountIds,
       categoryIds: [...selectedCategories.value],
+      ...sort.value,
     })
     if (version !== requestVersion || id !== activeId.value) return
     items.value = result.items
@@ -137,6 +140,7 @@ export function useTransactions(): UseTransactionsReturn {
     categories,
     filters,
     datePreset,
+    sort,
     filteredItems,
     incomeCents,
     expenseCents,

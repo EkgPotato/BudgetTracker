@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { ChartPie } from '@lucide/vue'
+import 'dayjs/locale/pl'
 import { api, ApiError, apiErrorMessage } from '@/shared/api/client'
 import type { Category } from '@/shared/api/types'
 import { useActionConfirmation } from '@/shared/composables/useActionConfirmation'
@@ -8,6 +9,8 @@ import { formatMoney, t } from '@/shared/i18n/index'
 import '@/shared/i18n/locales/walletPlanning'
 import ActionConfirmationDialog from '@/shared/ui/ActionConfirmationDialog.vue'
 import AppDialog from '@/shared/ui/AppDialog.vue'
+import DescriptionTooltip from '@/shared/ui/DescriptionTooltip.vue'
+import InfoTooltip from '@/shared/ui/InfoTooltip.vue'
 import RowActions from '@/shared/ui/RowActions.vue'
 import { walletPlanningApi, type CategoryLimit } from '@/features/wallet/api/planning'
 import { formatWalletMonth, walletDateToday } from '@/features/wallet/lib/planningDate'
@@ -26,6 +29,7 @@ const editorError = ref('')
 const editing = ref<CategoryLimit | null>(null)
 const categoryId = ref('')
 const planned = ref<number | string>('')
+const description = ref('')
 const { confirmation, confirmationOpen, requestConfirmation, confirmAction } = useActionConfirmation()
 const monthLabel = computed(() => formatWalletMonth(month.value))
 const unusedCategories = computed(() => {
@@ -77,6 +81,7 @@ function openEditor(limit?: CategoryLimit): void {
   editing.value = limit ?? null
   categoryId.value = limit?.categoryId ?? ''
   planned.value = limit?.planned ?? ''
+  description.value = limit?.description ?? ''
   editorError.value = ''
   editorOpen.value = true
 }
@@ -120,7 +125,9 @@ function save(): void {
     return
   }
   void update(
-    () => walletPlanningApi.saveLimit(props.walletId, month.value, categoryId.value, amount, editing.value?.version),
+    () => walletPlanningApi.saveLimit(
+      props.walletId, month.value, categoryId.value, amount, editing.value?.version, description.value.trim(),
+    ),
     'categoryLimits.saved',
     editorError,
   )
@@ -140,8 +147,9 @@ function remove(limit: CategoryLimit): void {
 <template>
   <section class="panel limits-panel" aria-labelledby="monthly-limits-title">
     <div class="panel-title">
-      <h2 id="monthly-limits-title">{{ t('categoryLimits.title') }}</h2>
-      <div class="limit-controls">
+      <div class="limit-heading">
+        <h2 id="monthly-limits-title">{{ t('categoryLimits.title') }}</h2>
+        <InfoTooltip :label="t('categoryLimits.helpLabel')" :text="t('categoryLimits.help')" />
         <el-date-picker
           class="limit-month"
           v-model="month"
@@ -153,6 +161,8 @@ function remove(limit: CategoryLimit): void {
           :editable="false"
           :disabled="busy"
         />
+      </div>
+      <div class="limit-controls">
         <el-button :disabled="loading || busy || !!loadError" @click="update(() => walletPlanningApi.copyLimits(walletId, month), 'categoryLimits.copied')">
           {{ t('categoryLimits.copy') }}
         </el-button>
@@ -170,7 +180,10 @@ function remove(limit: CategoryLimit): void {
     </div>
     <ul v-else-if="limits.length" class="limit-list">
       <li v-for="limit in limits" :key="limit.categoryId" class="limit-row">
-        <strong class="limit-category">{{ limitLabel(limit) }}</strong>
+        <div class="limit-category">
+          <strong>{{ limitLabel(limit) }}</strong>
+          <DescriptionTooltip :description="limit.description" />
+        </div>
         <dl class="limit-amounts">
           <div><dt>{{ t('categoryLimits.plan') }}</dt><dd>{{ formatMoney(limit.planned) }}</dd></div>
           <div><dt>{{ t('categoryLimits.spent') }}</dt><dd>{{ formatMoney(limit.spent) }}</dd></div>
@@ -209,6 +222,10 @@ function remove(limit: CategoryLimit): void {
         {{ t('walletPlanning.amount') }}
         <el-input v-model="planned" type="number" inputmode="decimal" min="0.01" step="0.01" required />
       </label>
+      <label>
+        {{ t('categoryLimits.description') }}
+        <el-input v-model="description" type="textarea" :maxlength="500" :rows="2" />
+      </label>
       <p v-if="editorError" class="notice" role="alert">{{ editorError }}</p>
       <div class="app-dialog-actions">
         <el-button :disabled="busy" @click="editorOpen = false">{{ t('walletPlanning.close') }}</el-button>
@@ -227,15 +244,19 @@ function remove(limit: CategoryLimit): void {
   margin-bottom: 18px;
 }
 
-.limits-panel .panel-title, .limit-controls {
+.limits-panel .panel-title, .limit-controls, .limit-heading {
   flex-wrap: wrap;
+}
+
+.limits-panel .panel-title {
+  margin-bottom: 4px;
 }
 
 .limits-panel h2 {
   margin: 0;
 }
 
-.limit-controls {
+.limit-controls, .limit-heading {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -243,8 +264,8 @@ function remove(limit: CategoryLimit): void {
   max-width: 100%;
 }
 
-.limit-controls .limit-month {
-  width: min(220px, 100%);
+.limit-heading .limit-month {
+  width: min(172px, 100%);
   min-width: 0;
 }
 
@@ -267,7 +288,7 @@ function remove(limit: CategoryLimit): void {
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
   gap: 12px;
   align-items: center;
-  padding-block: 12px;
+  padding-block: 8px;
   border-bottom: 1px solid var(--color-border);
 }
 

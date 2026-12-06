@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Finance.Api.Validators;
 
 namespace Finance.Api.Features.Notifications;
@@ -14,14 +15,23 @@ public sealed record NotificationSettingsRequest(bool Email, bool Push, TimeOnly
     }
 }
 
-public sealed record ReminderRule(int DaysBefore, bool CalendarMonth, bool Email, bool Push)
+public sealed record ReminderRule(int DaysBefore, bool CalendarMonth, bool Email, bool Push,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? MonthsBefore = null)
 {
-    public DateOnly SendDate(DateOnly dueOn) => CalendarMonth ? dueOn.AddMonths(-1) : dueOn.AddDays(-DaysBefore);
+    internal const int MaximumDaysBefore = 31;
+    internal const int MaximumMonthsBefore = 12;
+    internal int CalendarMonthsBefore => MonthsBefore ?? (CalendarMonth ? 1 : 0);
 
-    internal static bool AreValid(ReminderRule[]? rules) => rules is { Length: <= 33 } &&
-        rules.All(rule => rule is not null && rule.DaysBefore is >= 0 and <= 31 &&
-            (!rule.CalendarMonth || rule.DaysBefore == 0) && (rule.Email || rule.Push)) &&
-        rules.Select(rule => (rule.DaysBefore, rule.CalendarMonth)).Distinct().Count() == rules.Length;
+    public DateOnly SendDate(DateOnly dueOn) =>
+        CalendarMonthsBefore > 0 ? dueOn.AddMonths(-CalendarMonthsBefore) : dueOn.AddDays(-DaysBefore);
+
+    internal static bool AreValid(ReminderRule[]? rules, int maxMonths) =>
+        rules is not null && rules.Length <= MaximumDaysBefore + 1 + maxMonths &&
+        rules.All(rule => rule is not null && (rule.Email || rule.Push) &&
+            rule.DaysBefore is >= 0 and <= MaximumDaysBefore && rule.CalendarMonthsBefore <= maxMonths &&
+            (rule.MonthsBefore is null || (!rule.CalendarMonth && rule.MonthsBefore > 0)) &&
+            (rule.CalendarMonthsBefore == 0 || rule.DaysBefore == 0)) &&
+        rules.Select(rule => (rule.DaysBefore, rule.CalendarMonthsBefore)).Distinct().Count() == rules.Length;
 
     internal static ReminderRule[] Deserialize(string json) => JsonSerializer.Deserialize<ReminderRule[]>(json) ?? [];
 }
@@ -30,7 +40,8 @@ public sealed record BillReminderRequest(ReminderRule[] Rules) : IValidatableObj
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (!ReminderRule.AreValid(Rules)) yield return InputLimits.Error("rules", "NotificationRulesInvalid");
+        if (!ReminderRule.AreValid(Rules, ReminderRule.MaximumMonthsBefore))
+            yield return InputLimits.Error("rules", "NotificationRulesInvalid");
     }
 }
 
@@ -40,7 +51,7 @@ public sealed record PersonalReminderRequest(string Name, DateOnly DueOn, Remind
     {
         if (string.IsNullOrWhiteSpace(Name) || Name.Trim().Length > 100)
             yield return InputLimits.Error("name", "NotificationReminderInvalid");
-        if (Rules is not { Length: > 0 } || !ReminderRule.AreValid(Rules))
+        if (Rules is not { Length: > 0 } || !ReminderRule.AreValid(Rules, 1))
             yield return InputLimits.Error("rules", "NotificationRulesInvalid");
     }
 }

@@ -66,6 +66,20 @@ public sealed class AuthController(IAuthManager manager, AuthRequestValidator va
     }
 
     [AllowAnonymous]
+    [EnableRateLimiting("reset-link")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [HttpPost("reset-password/link")]
+    public async Task<IActionResult> PasswordResetLink(PasswordResetLinkRequest request)
+    {
+        var errors = validator.Validate(request);
+        if (errors.Count > 0) return ValidationProblem(new ValidationProblemDetails(errors));
+        var maskedEmail = await manager.GetPasswordResetAccountAsync(request);
+        return maskedEmail is null
+            ? Problem(detail: ValidationMessages.Get("PasswordResetLinkInvalid"), statusCode: StatusCodes.Status400BadRequest)
+            : Ok(new { maskedEmail });
+    }
+
+    [AllowAnonymous]
     [EnableRateLimiting("login")]
     [HttpPost("reset-password")]
     public async Task<IActionResult> ResetPassword(ResetPasswordRequest request)

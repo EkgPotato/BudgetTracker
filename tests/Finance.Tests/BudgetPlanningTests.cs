@@ -42,12 +42,15 @@ public sealed class BudgetPlanningTests
         await database.SaveChangesAsync(Token);
 
         await limits.SaveAsync(Owner, wallet.Id, category.Id, december, new CategoryLimitRequest(100m), Token);
-        await limits.SaveAsync(Editor, wallet.Id, child.Id, december, new CategoryLimitRequest(80m), Token);
+        await limits.SaveAsync(Editor, wallet.Id, child.Id, december,
+            new CategoryLimitRequest(80m, Description: "  Internet bill  "), Token);
         var month = await limits.ListAsync(Editor, wallet.Id, december, Token);
         var parent = Assert.Single(month, item => item.CategoryId == category.Id);
         Assert.Equal(110m, parent.Spent);
         Assert.Equal(-10m, parent.Remaining);
-        Assert.Equal(90m, Assert.Single(month, item => item.CategoryId == child.Id).Spent);
+        var decemberChild = Assert.Single(month, item => item.CategoryId == child.Id);
+        Assert.Equal(90m, decemberChild.Spent);
+        Assert.Equal("Internet bill", decemberChild.Description);
 
         await limits.SaveAsync(Editor, wallet.Id, category.Id, january, new CategoryLimitRequest(180m), Token);
         await limits.CopyFromPreviousAsync(Editor, wallet.Id, january, Token);
@@ -56,7 +59,19 @@ public sealed class BudgetPlanningTests
         var januaryParent = Assert.Single(copied, item => item.CategoryId == category.Id);
         Assert.Equal(180m, januaryParent.Planned);
         Assert.Equal(10m, januaryParent.Spent);
-        Assert.Equal(80m, Assert.Single(copied, item => item.CategoryId == child.Id).Planned);
+        var januaryChild = Assert.Single(copied, item => item.CategoryId == child.Id);
+        Assert.Equal(80m, januaryChild.Planned);
+        Assert.Equal(decemberChild.Description, januaryChild.Description);
+        Assert.Null(januaryParent.Description);
+        await limits.SaveAsync(Editor, wallet.Id, child.Id, january,
+            new CategoryLimitRequest(85m, januaryChild.Version), Token);
+        var amountOnlyUpdate = Assert.Single(await limits.ListAsync(Editor, wallet.Id, january, Token),
+            item => item.CategoryId == child.Id);
+        Assert.Equal(januaryChild.Description, amountOnlyUpdate.Description);
+        await limits.SaveAsync(Editor, wallet.Id, child.Id, january,
+            new CategoryLimitRequest(85m, amountOnlyUpdate.Version, ""), Token);
+        Assert.Null(Assert.Single(await limits.ListAsync(Editor, wallet.Id, january, Token),
+            item => item.CategoryId == child.Id).Description);
         var stale = await Assert.ThrowsAsync<ApiProblemException>(() => limits.SaveAsync(Editor, wallet.Id, category.Id,
             january, new CategoryLimitRequest(250m, parent.Version), Token));
         Assert.Equal(409, stale.StatusCode);

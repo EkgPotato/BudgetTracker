@@ -205,6 +205,34 @@ public sealed class SharedBudgetSpaceTests(SharedBudgetSpaceTests.TestFactory fa
     }
 
     [Fact]
+    public async Task Only_the_confirmed_recipient_can_find_and_accept_an_invitation_in_the_app()
+    {
+        using var owner = (await SignInAsync()).Client;
+        using var stranger = (await SignInAsync()).Client;
+        var guest = await SignInAsync();
+        using var recipient = guest.Client;
+        var space = await CreateSpaceAsync(owner, "Shared household");
+        var emailToken = await InviteAsync(owner, space, guest.Email, "editor");
+        const string inbox = "/api/budget-spaces/invitations";
+
+        var invitations = await ReadAsync(await recipient.GetAsync(inbox), HttpStatusCode.OK);
+        var invitation = Assert.Single(invitations.EnumerateArray());
+        Assert.Equal("Shared household", invitation.GetProperty("budgetSpaceName").GetString());
+        Assert.Equal("editor", invitation.GetProperty("role").GetString());
+        Assert.True(invitation.GetProperty("expiresAtUtc").GetDateTimeOffset() > DateTimeOffset.UtcNow);
+        Assert.False(invitation.TryGetProperty("token", out _));
+        var acceptPath = $"{inbox}/{invitation.GetProperty("id").GetGuid()}/accept";
+        Assert.Empty((await ReadAsync(await stranger.GetAsync(inbox), HttpStatusCode.OK)).EnumerateArray());
+        await AssertStatusAsync(stranger.PostAsync(acceptPath, null), HttpStatusCode.NotFound);
+
+        var accepted = await ReadAsync(await recipient.PostAsync(acceptPath, null), HttpStatusCode.OK);
+        Assert.Equal(space, accepted.GetProperty("budgetSpaceId").GetGuid());
+        Assert.Empty((await ReadAsync(await recipient.GetAsync(inbox), HttpStatusCode.OK)).EnumerateArray());
+        await AssertStatusAsync(recipient.PostAsync(acceptPath, null), HttpStatusCode.Gone);
+        await AssertStatusAsync(AcceptResponseAsync(recipient, emailToken), HttpStatusCode.Gone);
+    }
+
+    [Fact]
     public async Task Expired_and_cancelled_invitations_do_not_grant_access()
     {
         using var owner = (await SignInAsync()).Client;
@@ -225,12 +253,17 @@ public sealed class SharedBudgetSpaceTests(SharedBudgetSpaceTests.TestFactory fa
         }
 
         await AssertStatusAsync(AcceptResponseAsync(guestClient, token), HttpStatusCode.Gone);
+        const string inbox = "/api/budget-spaces/invitations";
+        Assert.Empty((await ReadAsync(await guestClient.GetAsync(inbox), HttpStatusCode.OK)).EnumerateArray());
+        await AssertStatusAsync(guestClient.PostAsync($"{inbox}/{invitationId}/accept", null), HttpStatusCode.Gone);
         await AssertStatusAsync(owner.PostAsync($"{sharing}/invitations/{invitationId}/resend", null), HttpStatusCode.NoContent);
         var renewedToken = factory.Email.TakeToken(guest.Email);
         details = await ReadAsync(await owner.GetAsync($"{sharing}/sharing"), HttpStatusCode.OK);
         invitationId = details.GetProperty("invitations")[0].GetProperty("id").GetGuid();
         await AssertStatusAsync(owner.DeleteAsync($"{sharing}/invitations/{invitationId}"), HttpStatusCode.NoContent);
         await AssertStatusAsync(AcceptResponseAsync(guestClient, renewedToken), HttpStatusCode.Gone);
+        Assert.Empty((await ReadAsync(await guestClient.GetAsync(inbox), HttpStatusCode.OK)).EnumerateArray());
+        await AssertStatusAsync(guestClient.PostAsync($"{inbox}/{invitationId}/accept", null), HttpStatusCode.Gone);
         await AssertStatusAsync(guestClient.GetAsync($"/api/accounts?budgetSpaceId={space}"), HttpStatusCode.NotFound);
     }
 

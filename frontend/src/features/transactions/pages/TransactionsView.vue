@@ -4,10 +4,11 @@ import { ReceiptText } from '@lucide/vue'
 import { useRoute, useRouter } from 'vue-router'
 import ActionConfirmationDialog from '@/shared/ui/ActionConfirmationDialog.vue'
 import AppDialog from '@/shared/ui/AppDialog.vue'
+import DescriptionTooltip from '@/shared/ui/DescriptionTooltip.vue'
 import AccountTransfer from '@/features/accounts/components/AccountTransfer.vue'
 import RowActions from '@/shared/ui/RowActions.vue'
 import TransactionFilters from '../components/TransactionFilters.vue'
-import { ApiError, api, apiErrorMessage, type TransferCopy } from '@/shared/api/client'
+import { ApiError, api, apiErrorMessage, type TransactionSort, type TransferCopy } from '@/shared/api/client'
 import { useActionConfirmation } from '@/shared/composables/useActionConfirmation'
 import { useTransactions } from '../composables/useTransactions'
 import { localDateInputValue } from '@/shared/lib/date'
@@ -43,6 +44,7 @@ const {
   categories,
   filters,
   datePreset,
+  sort,
   filteredItems,
   total,
   page,
@@ -86,12 +88,22 @@ async function refreshResults(): Promise<void> {
   finally { if (version === resultsVersion) loading.value = false }
 }
 
-watch(filters, () => {
+watch([filters, sort], () => {
   if (!initialized) return
   if (page.value !== 1) page.value = 1
   else void refreshResults()
 }, { deep: true, flush: 'post' })
 watch(page, () => { if (initialized) void refreshResults() })
+
+const sortOrders: Array<TransactionSort['sortDirection'] | null> = ['descending', 'ascending', null]
+
+function changeSort({ prop, order }: {
+  prop: TransactionSort['sortBy']
+  order: TransactionSort['sortDirection'] | null
+}): void {
+  sort.value = order ? { sortBy: prop, sortDirection: order } : null
+}
+
 function openModal(): void {
   error.value = ''
   saved.value = ''
@@ -222,12 +234,12 @@ function remove(row: Transaction): void {
 }
 
 watch(() => route.query.add, value => {
-  if (value === '1') { openModal(); void router.replace('/transakcje') }
+  if (value === '1') { openModal(); void router.replace('/transactions') }
 })
 
 onMounted(() => {
   applyPreset()
-  if (route.query.add === '1') { openModal(); void router.replace('/transakcje') }
+  if (route.query.add === '1') { openModal(); void router.replace('/transactions') }
   void refreshPage()
 })
 </script>
@@ -253,14 +265,17 @@ onMounted(() => {
 
     <section class="panel transaction-list">
       <div class="panel-head"><div><p class="section-kicker">{{ t('finance.transactions.historyKicker') }}</p><h3>{{ t('finance.transactions.listTitle') }}</h3></div><span class="count-badge">{{ t('finance.transactions.count', { count: total }) }}</span></div>
-      <el-table v-loading="loading" :data="filteredItems" :empty-text="pageError ? t('finance.transactions.loadError') : t('finance.transactions.empty')" style="width:100%">
-        <el-table-column :label="t('finance.transactions.description')" min-width="180"><template #default="{ row }">{{ row.description || operationLabel(row.kind) }}</template></el-table-column>
-        <el-table-column :label="t('finance.transactions.kind')" min-width="160"><template #default="{ row }">{{ operationLabel(row.kind) }}</template></el-table-column>
-        <el-table-column :label="t('finance.transactions.category')" min-width="150"><template #default="{ row }">{{ parentCategoryName(row) || (row.categoryName && !categories.find(item => item.id === row.categoryId)?.parentCategoryId ? row.categoryName : t('finance.transactions.noCategory')) }}</template></el-table-column>
-        <el-table-column :label="t('finance.transactions.subcategory')" min-width="150"><template #default="{ row }">{{ categories.find(item => item.id === row.categoryId)?.parentCategoryId ? row.categoryName : '—' }}</template></el-table-column>
-        <el-table-column prop="accountName" :label="t('finance.transactions.account')" min-width="150" />
-        <el-table-column prop="occurredOn" :label="t('finance.transactions.date')" min-width="120" />
-        <el-table-column :label="t('finance.transactions.amount')" min-width="130" align="right"><template #default="{ row }"><strong :class="operationClass(row.kind)">{{ operationSign(row.kind) }}{{ formatMoney(row.amount) }}</strong></template></el-table-column>
+      <el-table v-loading="loading" :data="filteredItems" :empty-text="pageError ? t('finance.transactions.loadError') : t('finance.transactions.empty')" style="width:100%" @sort-change="changeSort">
+        <el-table-column prop="kind" sortable="custom" :sort-orders="sortOrders" :label="t('finance.transactions.kind')" min-width="160">
+          <template #default="{ row }">
+            <span class="transaction-kind">{{ operationLabel(row.kind) }}<DescriptionTooltip :description="row.description" /></span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="category" sortable="custom" :sort-orders="sortOrders" :label="t('finance.transactions.category')" min-width="150"><template #default="{ row }">{{ parentCategoryName(row) || row.categoryName || t('finance.transactions.noCategory') }}</template></el-table-column>
+        <el-table-column prop="subcategory" sortable="custom" :sort-orders="sortOrders" :label="t('finance.transactions.subcategory')" min-width="150"><template #default="{ row }">{{ parentCategoryName(row) ? row.categoryName : '—' }}</template></el-table-column>
+        <el-table-column prop="account" sortable="custom" :sort-orders="sortOrders" :label="t('finance.transactions.account')" min-width="150"><template #default="{ row }">{{ row.accountName }}</template></el-table-column>
+        <el-table-column prop="date" sortable="custom" :sort-orders="sortOrders" :label="t('finance.transactions.date')" min-width="120"><template #default="{ row }">{{ row.occurredOn }}</template></el-table-column>
+        <el-table-column prop="amount" sortable="custom" :sort-orders="sortOrders" :label="t('finance.transactions.amount')" min-width="130" align="right"><template #default="{ row }"><strong :class="operationClass(row.kind)">{{ operationSign(row.kind) }}{{ formatMoney(row.amount) }}</strong></template></el-table-column>
         <el-table-column :label="t('finance.transactions.actions')" width="96" align="center" fixed="right">
           <template #default="{ row }">
             <RowActions
@@ -299,7 +314,7 @@ onMounted(() => {
       <label>{{ t('finance.transactions.description') }}<el-input v-model.trim="form.description" :placeholder="t('finance.transactions.descriptionPlaceholder')" /></label>
       <div v-if="!loading && !pageError && !availableCategories.length" class="notice">
         {{ t(isOwner ? 'transactionTools.noCategoriesOwner' : 'transactionTools.noCategoriesEditor') }}
-        <RouterLink v-if="isOwner && !busy" to="/kategorie" @click="closeModal">{{ t('transactionTools.manageCategories') }}</RouterLink>
+        <RouterLink v-if="isOwner && !busy" to="/categories" @click="closeModal">{{ t('transactionTools.manageCategories') }}</RouterLink>
       </div>
       <p v-if="error" class="notice" role="alert">{{ error }}</p>
       <p v-if="saved" class="success">{{ saved }}</p>
@@ -370,11 +385,64 @@ onMounted(() => {
   padding: 22px;
 }
 
+.transaction-list :deep(.caret-wrapper) {
+  width: 24px;
+  height: 24px;
+  margin-inline-start: 4px;
+  border-radius: 6px;
+  vertical-align: middle;
+}
+
+.transaction-list :deep(.sort-caret) {
+  width: 10px;
+  height: 6px;
+  left: 7px;
+  border: 0;
+  background: var(--color-muted);
+  pointer-events: none;
+}
+
+.transaction-list :deep(.sort-caret.ascending) {
+  top: 5px;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.transaction-list :deep(.sort-caret.descending) {
+  bottom: 5px;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.transaction-list :deep(th:is([aria-sort="ascending"], [aria-sort="descending"]) .caret-wrapper) {
+  background: var(--color-action);
+}
+
+.transaction-list :deep(th[aria-sort="ascending"] .sort-caret.descending),
+.transaction-list :deep(th[aria-sort="descending"] .sort-caret.ascending) {
+  visibility: hidden;
+}
+
+.transaction-list :deep(th[aria-sort="ascending"] .sort-caret.ascending),
+.transaction-list :deep(th[aria-sort="descending"] .sort-caret.descending) {
+  top: 50%;
+  bottom: auto;
+  left: 50%;
+  width: 12px;
+  height: 8px;
+  transform: translate(-50%, -50%);
+  background: var(--color-on-action);
+}
+
 .panel-head {
   display: flex;
   justify-content: space-between;
   gap: 16px;
   align-items: flex-start;
+}
+
+.transaction-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .count-badge {

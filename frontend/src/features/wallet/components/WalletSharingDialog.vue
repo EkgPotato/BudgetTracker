@@ -153,7 +153,7 @@ watch([open, () => props.wallet.role], ([shown, role]) => {
         <form class="app-dialog-form sharing-invite" @submit.prevent="invite">
           <label>{{ t('sharing.email') }}<el-input v-model.trim="email" type="email" autocomplete="email" required :disabled="busy" /></label>
           <label>{{ t('sharing.role') }}<el-select v-model="inviteRole" :disabled="busy"><el-option v-for="role in roles" :key="role" :value="role" :label="roleLabel(role)" /></el-select></label>
-          <el-button type="primary" native-type="submit" :loading="busy">{{ t('sharing.invite') }}</el-button>
+          <el-button class="sharing-send" type="primary" native-type="submit" :loading="busy">{{ t('sharing.invite') }}</el-button>
         </form>
       </section>
       <section v-if="sharing" class="sharing-section">
@@ -168,6 +168,12 @@ watch([open, () => props.wallet.role], ([shown, role]) => {
         </ul>
       </section>
     </template>
+    <dl class="sharing-roles">
+      <div v-for="role in roles" :key="role">
+        <dt>{{ roleLabel(role) }}</dt>
+        <dd>{{ t(`sharing.${role}Help`) }}</dd>
+      </div>
+    </dl>
     <section v-if="confirmation" class="sharing-section" aria-live="polite">
       <strong>{{ confirmation.subject }}</strong>
       <p>{{ t(confirmation.description) }}</p>
@@ -190,12 +196,19 @@ watch([open, () => props.wallet.role], ([shown, role]) => {
 .notice[role="status"] { background: var(--color-warning-soft); color: var(--color-warning); }
 .sharing-section { margin-top: 20px; }
 .sharing-section h3 { margin: 0 0 8px; font-size: 14px; }
-.sharing-invite { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
-.sharing-invite > :first-child { flex: 1 1 170px; }
+.sharing-invite { display: grid; grid-template-columns: minmax(0, 1fr) minmax(145px, 1fr); align-items: end; gap: 10px; }
+.sharing-invite .el-select { width: 100%; }
+.sharing-send { grid-column: 1 / -1; justify-self: start; }
+.sharing-roles { display: grid; gap: 10px; margin: 20px 0 0; font-size: 13px; }
+.sharing-roles dt { font-weight: 700; }
+.sharing-roles dd { margin: 2px 0 0; color: var(--el-text-color-secondary); }
 .sharing-list { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
 .sharing-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--el-border-color-light); }
 .sharing-list span { flex: 1 1 155px; min-width: 0; overflow-wrap: anywhere; }
 .sharing-list small { display: block; color: var(--el-text-color-secondary); }
 .sharing-role { width: 130px; }
 .sharing-list .el-button + .el-button { margin-left: 0; }
+@media (max-width: 480px) {
+  .sharing-invite { grid-template-columns: minmax(0, 1fr); }
+}
 </style>

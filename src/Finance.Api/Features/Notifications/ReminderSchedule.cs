@@ -33,7 +33,7 @@ public sealed class ReminderSchedule(FinanceDbContext database, IOptions<Notific
         foreach (var source in sources)
         {
             var user = ready[source.UserId];
-            var rulesToday = ReminderRule.Deserialize(source.Rules).Where(rule => rule.SendDate(source.DueOn) == today)
+            var rulesToday = source.Rules.Where(rule => rule.SendDate(source.DueOn) == today)
                 .ToArray();
             if (user.Preference.Email && !string.IsNullOrEmpty(user.Email) && rulesToday.Any(rule => rule.Email))
                 result.Add(new ReminderTarget(source, user.Preference.Language, user.Email, null, today));
@@ -69,15 +69,15 @@ public sealed class ReminderSchedule(FinanceDbContext database, IOptions<Notific
     private async Task<List<ReminderSource>> SourcesAsync(DateOnly today, string[] userIds, ReminderTarget? match,
         CancellationToken token)
     {
-        var through = today.AddDays(31);
+        var through = today.AddDays(ReminderRule.MaximumDaysBefore);
         var sources = new List<ReminderSource>();
         if (match?.Source.IsBill != true)
         {
             var personal = database.PersonalReminders.AsNoTracking().Where(item => userIds.Contains(item.UserId) &&
                 item.DueOn >= today && item.DueOn <= through);
             if (match is not null) personal = personal.Where(item => item.Id == match.Source.Id);
-            sources.AddRange(await personal.Select(item =>
-                new ReminderSource(item.UserId, item.Id, false, item.Name, item.DueOn, item.RulesJson)).ToListAsync(token));
+            sources.AddRange((await personal.ToListAsync(token)).Select(item =>
+                new ReminderSource(item.UserId, item.Id, false, item.Name, item.DueOn, ReminderRule.Deserialize(item.RulesJson))));
         }
         if (match?.Source.IsBill == false) return sources;
 
@@ -89,8 +89,22 @@ public sealed class ReminderSchedule(FinanceDbContext database, IOptions<Notific
                                 (member.Role == BudgetSpaceRole.Owner || member.Role == BudgetSpaceRole.Editor))
                         select rule;
         if (match is not null) billRules = billRules.Where(item => item.BillId == match.Source.Id);
-        var rulesByBill = (await billRules.ToListAsync(token)).ToLookup(item => item.BillId);
+        var rulesByBill = (await billRules.ToListAsync(token))
+            .Select(rule => new { rule.UserId, rule.BillId, Rules = ReminderRule.Deserialize(rule.RulesJson) })
+            .ToLookup(item => item.BillId);
         if (rulesByBill.Count == 0) return sources;
+
+        var months = rulesByBill.SelectMany(bill => bill).SelectMany(item => item.Rules)
+            .Select(rule => rule.CalendarMonthsBefore).DefaultIfEmpty().Max();
+        if (months > 0)
+        {
+            var lastCandidate = today.AddMonths(months);
+            // All later days in the target month can map back to today's shorter month end.
+            if (today.Day == DateTime.DaysInMonth(today.Year, today.Month))
+                lastCandidate = new DateOnly(lastCandidate.Year, lastCandidate.Month,
+                    DateTime.DaysInMonth(lastCandidate.Year, lastCandidate.Month));
+            if (lastCandidate > through) through = lastCandidate;
+        }
 
         var billIds = rulesByBill.Select(item => item.Key).ToArray();
         var revisions = await database.RecurringBillRevisions.AsNoTracking()
@@ -99,12 +113,12 @@ public sealed class ReminderSchedule(FinanceDbContext database, IOptions<Notific
             .Where(item => billIds.Contains(item.BillId) && item.DueOn >= today && item.DueOn <= through).ToListAsync(token);
         foreach (var (revision, date, _) in BillSchedule.PendingDates(revisions, decisions, today, through))
             sources.AddRange(rulesByBill[revision.BillId].Select(rule =>
-                new ReminderSource(rule.UserId, revision.BillId, true, revision.Name, date, rule.RulesJson)));
+                new ReminderSource(rule.UserId, revision.BillId, true, revision.Name, date, rule.Rules)));
         return sources;
     }
 }
 
-public sealed record ReminderSource(string UserId, Guid Id, bool IsBill, string Name, DateOnly DueOn, string Rules);
+public sealed record ReminderSource(string UserId, Guid Id, bool IsBill, string Name, DateOnly DueOn, ReminderRule[] Rules);
 
 public sealed record ReminderTarget(ReminderSource Source, string Language, string? Email, NotificationDevice? Device,
     DateOnly SendOn)

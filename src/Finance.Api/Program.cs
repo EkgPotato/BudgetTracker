@@ -50,10 +50,11 @@ else
 var production = builder.Environment.IsProduction();
 var trustedProxy = builder.Configuration["ReverseProxy:KnownProxy"];
 var keyPath = builder.Configuration["DataProtection:KeyPath"];
-var mailSection = builder.Configuration.GetSection("Mailpit");
-builder.Services.AddOptions<MailpitOptions>().Bind(mailSection).Validate(mail => !production ||
+var mailSection = builder.Configuration.GetSection(production ? "Smtp" : "Mailpit");
+builder.Services.AddOptions<SmtpOptions>().Bind(mailSection).Validate(mail => !production ||
     mail.UseSsl && !string.IsNullOrWhiteSpace(mail.User) && !string.IsNullOrWhiteSpace(mail.Password) &&
-    !string.IsNullOrWhiteSpace(mail.Host) && !string.IsNullOrWhiteSpace(mail.From) &&
+    !string.IsNullOrWhiteSpace(mail.Host) && !mail.Host.Equals("mailpit", StringComparison.OrdinalIgnoreCase) &&
+    !string.IsNullOrWhiteSpace(mail.From) &&
     mail.Port is > 0 and <= 65535 && mail.TimeoutSeconds > 0 &&
     Uri.TryCreate(mail.FrontendUrl, UriKind.Absolute, out var origin) && origin.Scheme == "https" &&
     origin.AbsolutePath == "/" && origin.UserInfo.Length == 0 && origin.Query.Length == 0 && origin.Fragment.Length == 0,
@@ -150,15 +151,8 @@ builder.Services.AddRateLimiter(options =>
             Extensions = { ["code"] = "RateLimitExceeded" }
         }, options: null, contentType: "application/problem+json", cancellationToken: token);
     };
-    options.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
-        ClientAddress(context),
-        _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = 20,
-            Window = TimeSpan.FromMinutes(1),
-            QueueLimit = 0,
-            AutoReplenishment = true
-        }));
+    options.AddPolicy("login", LimitAuthAttempts);
+    options.AddPolicy("reset-link", LimitAuthAttempts);
     options.AddPolicy("public-email", context => RateLimitPartition.GetFixedWindowLimiter(
         ClientAddress(context), _ => new FixedWindowRateLimiterOptions
         {
@@ -257,5 +251,15 @@ app.MapControllers();
 app.Run();
 
 static string ClientAddress(HttpContext context) => context.Connection.RemoteIpAddress?.MapToIPv6().ToString() ?? "unknown";
+
+static RateLimitPartition<string> LimitAuthAttempts(HttpContext context) => RateLimitPartition.GetFixedWindowLimiter(
+    ClientAddress(context),
+    _ => new FixedWindowRateLimiterOptions
+    {
+        PermitLimit = 20,
+        Window = TimeSpan.FromMinutes(1),
+        QueueLimit = 0,
+        AutoReplenishment = true
+    });
 
 public partial class Program;

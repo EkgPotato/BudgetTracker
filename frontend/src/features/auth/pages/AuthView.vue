@@ -4,6 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { api, apiErrorMessage } from '@/shared/api/client'
 import BrandLogo from '@/app/components/BrandLogo.vue'
 import LanguageSelector from '@/app/components/LanguageSelector.vue'
+import PasswordValidation from '../components/PasswordValidation.vue'
+import { passwordValidationMessages } from '../lib/passwordValidation'
 import { useSessionStore } from '@/shared/stores/session'
 import { t } from '@/shared/i18n/index'
 import { readEmailConfirmation } from '@/features/auth/lib/emailConfirmation'
@@ -18,11 +20,12 @@ const password = ref('')
 const confirm = ref('')
 const message = ref('')
 const error = ref('')
+const passwordErrors = ref<string[]>([])
 const busy = ref(false)
 const router = useRouter()
 const route = useRoute()
 const session = useSessionStore()
-const hasInvitation = computed(() => route.query.redirect === '/zaproszenie' || Boolean(walletInvitation()))
+const hasInvitation = computed(() => route.query.redirect === '/wallet-invitation' || Boolean(walletInvitation()))
 const heading = computed(() => t(recover.value ? 'auth.forgotPassword' : register.value ? 'auth.registerHeading' : 'auth.loginHeading'))
 const signedInConfirmation = computed(() => Boolean(session.user) &&
   (Boolean(readEmailConfirmation(route)) || route.query.confirmation === 'done'))
@@ -66,12 +69,14 @@ function switchMode(value: boolean, passwordRecovery = false): void {
   confirm.value = ''
   error.value = ''
   message.value = ''
+  passwordErrors.value = []
 }
 
 async function submit(): Promise<void> {
   if (busy.value) return
   error.value = ''
   message.value = ''
+  passwordErrors.value = []
   if (register.value && email.value.toLocaleLowerCase() !== confirmEmail.value.toLocaleLowerCase()) { error.value = t('auth.emailMismatch'); return }
   if (register.value && password.value !== confirm.value) { error.value = t('auth.passwordMismatch'); return }
   busy.value = true
@@ -88,7 +93,8 @@ async function submit(): Promise<void> {
       await router.push(authReturnPath(route.query.redirect))
     }
   } catch (caughtError: unknown) {
-    error.value = apiErrorMessage(caughtError, t('auth.operationFailed'))
+    passwordErrors.value = register.value ? passwordValidationMessages(caughtError) : []
+    if (!passwordErrors.value.length) error.value = apiErrorMessage(caughtError, t('auth.operationFailed'))
   } finally { busy.value = false }
 }
 </script>
@@ -120,12 +126,13 @@ async function submit(): Promise<void> {
             <form @submit.prevent="submit">
               <label>{{ t('auth.email') }}<el-input v-model.trim="email" type="email" required :placeholder="t('auth.emailPlaceholder')" /></label>
               <label v-if="register">{{ t('auth.confirmEmail') }}<el-input v-model.trim="confirmEmail" type="email" required :placeholder="t('auth.emailPlaceholder')" /></label>
-              <label v-if="!recover">{{ t('auth.password') }}<el-input v-model="password" type="password" minlength="8" required :placeholder="t('auth.passwordPlaceholder')" :autocomplete="register ? 'new-password' : 'current-password'" show-password /></label>
+              <label v-if="!recover">{{ t('auth.password') }}<el-input v-model="password" type="password" required :placeholder="t('auth.passwordPlaceholder')" :autocomplete="register ? 'new-password' : 'current-password'" show-password /></label>
               <label v-if="register">{{ t('auth.confirmPassword') }}<el-input v-model="confirm" type="password" required show-password /></label>
               <p v-if="error" class="notice" role="alert">{{ error }}</p>
+              <PasswordValidation v-if="passwordErrors.length" :messages="passwordErrors" />
               <p v-if="message" class="success" role="status">{{ message }}</p>
               <el-button type="primary" native-type="submit" :loading="busy">{{ t(recover ? 'auth.sendResetLink' : register ? 'auth.register' : 'auth.signIn') }}</el-button>
-              <el-button v-if="!register && !recover" link type="primary" native-type="button" :disabled="busy" @click="switchMode(false, true)">{{ t('auth.forgotPassword') }}</el-button>
+              <el-button v-if="!register && !recover" native-type="button" :disabled="busy" @click="switchMode(false, true)">{{ t('auth.forgotPassword') }}</el-button>
             </form>
           </div>
         </Transition>
@@ -198,8 +205,9 @@ async function submit(): Promise<void> {
   margin-top: 22px;
 }
 
-.auth-card form>.el-button {
+.auth-card form > .el-button {
   justify-self: start;
+  margin-inline-start: 0;
 }
 
 .notice {

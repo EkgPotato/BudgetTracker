@@ -11,6 +11,7 @@ internal static class BudgetPlanningModel
         {
             entity.HasKey(limit => new { limit.BudgetSpaceId, limit.Month, limit.CategoryId });
             entity.Property(limit => limit.Planned).HasPrecision(19, 4);
+            entity.Property(limit => limit.Description).HasMaxLength(500);
             entity.Property(limit => limit.Version).IsConcurrencyToken();
             entity.HasOne<BudgetSpace>().WithMany().HasForeignKey(limit => limit.BudgetSpaceId)
                 .OnDelete(DeleteBehavior.Cascade);

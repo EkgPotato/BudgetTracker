@@ -115,7 +115,7 @@ describe('session persistence', () => {
   it('sends page and repeated filter parameters to the transaction endpoint', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{"items":[],"total":0,"offset":25,"limit":25}', { status: 200 })))
 
-    await api.transactionPage({ offset: 25, limit: 25, budgetSpaceId: 'wallet-1', kinds: ['expense', 'transferDebit'], accountIds: ['account-1'], from: '2026-01-01' })
+    await api.transactionPage({ offset: 25, limit: 25, budgetSpaceId: 'wallet-1', kinds: ['expense', 'transferDebit'], accountIds: ['account-1'], from: '2026-01-01', sortBy: 'amount', sortDirection: 'descending' })
 
     const [url] = vi.mocked(fetch).mock.calls[0]
     const parsed = new URL(String(url), 'http://localhost')
@@ -125,6 +125,8 @@ describe('session persistence', () => {
     expect(parsed.searchParams.getAll('kinds')).toEqual(['expense', 'transferDebit'])
     expect(parsed.searchParams.get('accountIds')).toBe('account-1')
     expect(parsed.searchParams.get('from')).toBe('2026-01-01')
+    expect(parsed.searchParams.get('sortBy')).toBe('amount')
+    expect(parsed.searchParams.get('sortDirection')).toBe('descending')
   })
 
   it('keeps the user in memory and publishes only a non-sensitive cross-tab revision', () => {

@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { storageKeys } from '@/shared/lib/browserStorage'
 
-const invitationPath = '/zaproszenie'
+const invitationPath = '/wallet-invitation'
 const invitationKey = storageKeys.pendingInvitation
 const pendingToken = ref(localStorage.getItem(invitationKey))
 

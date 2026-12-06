@@ -45,7 +45,7 @@ async function switchAccount(): Promise<void> {
   try {
     await api.logout()
     session.publish(null)
-    await router.replace({ path: '/auth', query: { redirect: '/zaproszenie' } })
+    await router.replace({ path: '/auth', query: { redirect: '/wallet-invitation' } })
   } catch (caught: unknown) {
     error.value = apiErrorMessage(caught, t('auth.logoutFailed'))
   } finally { busy.value = false }

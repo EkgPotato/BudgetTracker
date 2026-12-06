@@ -12,6 +12,7 @@ public interface IAuthManager
     Task ResendConfirmationAsync(ResendConfirmationRequest request, CancellationToken cancellationToken);
     Task<FinanceUser?> LoginAsync(LoginRequest request);
     Task SendPasswordResetAsync(string email, CancellationToken cancellationToken);
+    Task<string?> GetPasswordResetAccountAsync(PasswordResetLinkRequest request);
     Task<IdentityResult> ResetPasswordAsync(ResetPasswordRequest request);
     Task<AuthUserResponse?> GetCurrentUserAsync(ClaimsPrincipal principal);
     Task<AuthUserResponse?> UpdateProfileAsync(ClaimsPrincipal principal, UpdateProfileRequest request, CancellationToken cancellationToken);

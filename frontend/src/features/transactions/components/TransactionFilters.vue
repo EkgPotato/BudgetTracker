@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { CalendarRange } from '@lucide/vue'
+import { ElDatePickerPanel } from 'element-plus'
 import type { DateRangePreset } from '@/shared/lib/dateRange'
 import type { TransactionFilters } from '../composables/useTransactions'
 import { t } from '@/shared/i18n/index'
@@ -27,18 +28,16 @@ function updatePreset(value: DateRangePreset): void {
 }
 
 const dateOpen = ref(false)
-const mobileDateOpen = ref(false)
 const narrowScreen = ref(false)
 const draftFrom = ref('')
 const draftTo = ref('')
 const dateError = ref('')
+const choosingEndDate = ref(false)
 const presets = ['day', 'month', 'year'] as const
 let narrowQuery: MediaQueryList | undefined
 
 function updateLayout(): void {
   narrowScreen.value = narrowQuery?.matches ?? false
-  dateOpen.value = false
-  mobileDateOpen.value = false
 }
 
 onMounted(() => {
@@ -48,26 +47,28 @@ onMounted(() => {
 })
 onUnmounted(() => narrowQuery?.removeEventListener('change', updateLayout))
 
-function openMobileDates(): void {
+function openDates(): void {
   draftFrom.value = props.filters.from
   draftTo.value = props.filters.to
   dateError.value = ''
-  mobileDateOpen.value = true
+  choosingEndDate.value = false
+  dateOpen.value = true
 }
 
 function choosePreset(value: DateRangePreset): void {
   updatePreset(value)
   dateOpen.value = false
-  mobileDateOpen.value = false
 }
 
-function applyMobileDates(): void {
-  if (!draftFrom.value || !draftTo.value || draftFrom.value > draftTo.value) {
+function applyDates(): void {
+  if (choosingEndDate.value || !draftFrom.value || !draftTo.value || draftFrom.value > draftTo.value) {
     dateError.value = t('transactionTools.invalidDates')
     return
   }
-  customRange.value = [draftFrom.value, draftTo.value]
-  mobileDateOpen.value = false
+  props.filters.from = draftFrom.value
+  props.filters.to = draftTo.value
+  emit('update:datePreset', 'custom')
+  dateOpen.value = false
 }
 
 const dateLabel = computed(() => {
@@ -75,12 +76,12 @@ const dateLabel = computed(() => {
   const keys = { day: 'finance.transactions.day', month: 'finance.transactions.month', year: 'finance.transactions.year', custom: 'finance.transactions.custom' }
   return `${t(keys[props.datePreset])} · ${props.filters.from} – ${props.filters.to}`
 })
-const customRange = computed({
-  get: () => props.filters.from && props.filters.to ? [props.filters.from, props.filters.to] : null,
-  set: (value: string[] | null) => {
-    props.filters.from = value?.[0] ?? ''
-    props.filters.to = value?.[1] ?? ''
-    emit('update:datePreset', 'custom')
+const draftRange = computed({
+  get: () => draftFrom.value && draftTo.value && draftFrom.value <= draftTo.value ? [draftFrom.value, draftTo.value] : undefined,
+  set: (value: string[] | undefined) => {
+    draftFrom.value = value?.[0] ?? ''
+    draftTo.value = value?.[1] ?? ''
+    dateError.value = ''
   },
 })
 
@@ -106,13 +107,7 @@ const categoryTree = computed(() => {
     </div>
     <div class="filters-grid">
       <label>{{ t('finance.transactions.dateRange') }}
-        <el-button v-if="narrowScreen" class="date-trigger" @click="openMobileDates">{{ dateLabel }}</el-button>
-        <el-popover v-else v-model:visible="dateOpen" trigger="click" placement="bottom-start" :width="340">
-          <template #reference><el-button class="date-trigger">{{ dateLabel }}</el-button></template>
-          <div class="date-options"><el-button v-for="preset in presets" :key="preset" :type="datePreset === preset ? 'primary' : 'default'" @click="choosePreset(preset)">{{ t(`finance.transactions.${preset}`) }}</el-button></div>
-          <div class="custom-date-label">{{ t('finance.transactions.custom') }}</div>
-          <el-date-picker v-model="customRange" type="daterange" value-format="YYYY-MM-DD" format="DD/MM/YYYY" :start-placeholder="t('finance.transactions.from')" :end-placeholder="t('finance.transactions.to')" style="width:100%" />
-        </el-popover>
+        <el-button class="date-trigger" aria-haspopup="dialog" @click="openDates">{{ dateLabel }}</el-button>
       </label>
       <label>{{ t('finance.transactions.kinds') }}
         <el-select v-model="filters.kinds" multiple filterable clearable collapse-tags collapse-tags-tooltip :aria-label="t('finance.transactions.kindsAria')">
@@ -130,19 +125,24 @@ const categoryTree = computed(() => {
       </label>
     </div>
   </section>
-  <AppDialog v-model="mobileDateOpen" :title="t('finance.transactions.dateRange')" :description="t('transactionTools.dateRangeHelp')" :icon="CalendarRange">
-    <form class="app-dialog-form mobile-date-form" novalidate @submit.prevent="applyMobileDates">
+  <AppDialog v-model="dateOpen" :width="narrowScreen ? 'min(420px, 92vw)' : 'min(700px, 96vw)'" :title="t('finance.transactions.dateRange')" :description="t('transactionTools.dateRangeHelp')" :icon="CalendarRange">
+    <form class="app-dialog-form date-filter-form" @submit.prevent="applyDates">
       <div class="date-options">
         <el-button v-for="preset in presets" :key="preset" :type="datePreset === preset ? 'primary' : 'default'" @click="choosePreset(preset)">
           {{ t(`finance.transactions.${preset}`) }}
         </el-button>
       </div>
-      <label>{{ t('finance.transactions.from') }}<input v-model="draftFrom" type="date" required /></label>
-      <label>{{ t('finance.transactions.to') }}<input v-model="draftTo" type="date" :min="draftFrom" required /></label>
+      <div class="date-fields">
+        <label>{{ t('finance.transactions.from') }}<input v-model="draftFrom" type="date" max="9999-12-31" required @input="choosingEndDate = false" /></label>
+        <label>{{ t('finance.transactions.to') }}<input v-model="draftTo" type="date" :min="draftFrom || undefined" max="9999-12-31" required @input="choosingEndDate = false" /></label>
+      </div>
+      <div v-if="!narrowScreen" class="range-calendar">
+        <ElDatePickerPanel v-model="draftRange" type="daterange" value-format="YYYY-MM-DD" @calendar-change="dates => choosingEndDate = !dates[1]" />
+      </div>
       <p v-if="dateError" class="notice" role="alert">{{ dateError }}</p>
       <div class="app-dialog-actions">
-        <el-button @click="mobileDateOpen = false">{{ t('finance.transactions.cancel') }}</el-button>
-        <el-button type="primary" native-type="submit">{{ t('transactionTools.applyDates') }}</el-button>
+        <el-button @click="dateOpen = false">{{ t('finance.transactions.cancel') }}</el-button>
+        <el-button type="primary" native-type="submit" :disabled="choosingEndDate">{{ t('transactionTools.applyDates') }}</el-button>
       </div>
     </form>
   </AppDialog>
@@ -211,19 +211,28 @@ const categoryTree = computed(() => {
   margin: 0;
 }
 
-.mobile-date-form label, .mobile-date-form input {
+.date-filter-form label, .date-filter-form input {
   min-width: 0;
   width: 100%;
 }
 
-.mobile-date-form input {
+.date-filter-form input {
   min-height: 44px;
 }
 
-.custom-date-label {
-  margin: 14px 0 7px;
-  font-weight: 600;
-  color: var(--color-muted);
+.date-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.range-calendar {
+  width: min(646px, 100%);
+  align-self: center;
+}
+
+.range-calendar :deep(.el-date-range-picker) {
+  width: 100%;
 }
 
 @media(max-width:1000px) {
@@ -233,6 +242,10 @@ const categoryTree = computed(() => {
 }
 
 @media(max-width:440px) {
+  .date-fields {
+    grid-template-columns: 1fr;
+  }
+
   .filters-grid {
     grid-template-columns: 1fr;
   }

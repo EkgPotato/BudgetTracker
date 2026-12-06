@@ -11,6 +11,7 @@ import '@/shared/i18n/locales/walletPlanning'
 import { storageKeys } from '@/shared/lib/browserStorage'
 import ActionConfirmationDialog from '@/shared/ui/ActionConfirmationDialog.vue'
 import AppDialog from '@/shared/ui/AppDialog.vue'
+import InfoTooltip from '@/shared/ui/InfoTooltip.vue'
 import { notificationsApi, type BillReminder, type NotificationDevice, type NotificationPanel,
   type NotificationSettings, type PersonalReminder, type ReminderRule } from '../api'
 import { registerPush, supportsPush, unsubscribeCurrentDevice } from '../push'
@@ -23,6 +24,9 @@ const busy = ref(false)
 const loadError = ref('')
 const error = ref('')
 const status = ref('')
+const settingsSaving = ref(false)
+const settingsFeedback = ref<{ message: string; error: boolean }>()
+const reminderSaved = ref<'bill' | 'personal'>()
 const deviceName = ref('')
 const currentDevice = ref(localStorage.getItem(storageKeys.notificationDevice))
 const pushSupported = supportsPush()
@@ -31,39 +35,66 @@ const editorOpen = ref(false)
 const editorError = ref('')
 const editingBill = ref<BillReminder | null>(null)
 const editingReminder = ref<PersonalReminder | null>(null)
-const draft = ref<{ name: string; dueOn: string; rules: ReminderRule[] }>({ name: '', dueOn: '', rules: [] })
+type LeadUnit = 'days' | 'months'
+interface LeadDraft {
+  id: number
+  quantity: number | ''
+  unit: LeadUnit
+  email: boolean
+  push: boolean
+}
+const draft = ref<{ name: string; dueOn: string; rules: LeadDraft[] }>({ name: '', dueOn: '', rules: [] })
+let nextRuleId = 0
 const { confirmation, confirmationOpen, requestConfirmation, confirmAction } = useActionConfirmation()
-const leadChoices = [0, ...Array.from({ length: 31 }, (_, index) => index + 1), -1]
 
-function ruleLead(rule: ReminderRule): number {
-  return rule.calendarMonth ? -1 : rule.daysBefore
+function leadDraft(rule: ReminderRule): LeadDraft {
+  const months = rule.monthsBefore ?? (rule.calendarMonth ? 1 : 0)
+  return { id: nextRuleId++, quantity: months || rule.daysBefore, unit: months ? 'months' : 'days',
+    email: rule.email, push: rule.push }
 }
 
-function leadLabel(lead: number): string {
-  if (lead === -1) return t('notifications.monthBefore')
-  if (lead === 0) return t('notifications.onDueDate')
-  if (lead === 1) return t('notifications.dayBefore')
-  return t('notifications.daysBefore', { days: lead })
+function leadLabel(quantity: number, unit: LeadUnit): string {
+  if (unit === 'months') {
+    if (quantity === 1) return t('notifications.monthBefore')
+    return t(quantity <= 4 ? 'notifications.fewMonthsBefore' : 'notifications.monthsBefore', { months: quantity })
+  }
+  if (quantity === 0) return t('notifications.onDueDate')
+  if (quantity === 1) return t('notifications.dayBefore')
+  return t('notifications.daysBefore', { days: quantity })
 }
 
 function ruleSummary(rules: ReminderRule[]): string {
   return rules.map(rule => {
+    const months = rule.monthsBefore ?? (rule.calendarMonth ? 1 : 0)
     const channels = [rule.email && t('notifications.email'), rule.push && t('notifications.push')].filter(Boolean)
-    return `${leadLabel(ruleLead(rule))} (${channels.join(', ')})`
+    return `${leadLabel(months || rule.daysBefore, months ? 'months' : 'days')} (${channels.join(', ')})`
   }).join(' · ')
 }
 
-const leadToAdd = computed(() => [3, ...leadChoices].find(lead => !draft.value.rules.some(rule => ruleLead(rule) === lead)))
+const showLeadTimes = computed(() => Boolean(editingBill.value || editingReminder.value?.rules.some(
+  rule => rule.daysBefore > 0 || rule.calendarMonth || rule.monthsBefore,
+)))
+const maxMonths = computed(() => editingBill.value ? 12 : 1)
+const leadToAdd = computed(() => {
+  const used = new Set(draft.value.rules.map(rule => `${rule.unit}:${rule.quantity}`))
+  for (const days of [3, ...Array.from({ length: 32 }, (_, index) => index)]) {
+    if (!used.has(`days:${days}`)) return { quantity: days, unit: 'days' as const }
+  }
+  for (let months = 1; months <= maxMonths.value; months++) {
+    if (!used.has(`months:${months}`)) return { quantity: months, unit: 'months' as const }
+  }
+  return null
+})
 
 function addRule(): void {
   const lead = leadToAdd.value
-  if (lead === undefined) return
-  draft.value.rules.push({ daysBefore: Math.max(0, lead), calendarMonth: lead === -1, email: true, push: false })
+  if (lead) draft.value.rules.push({ ...lead, id: nextRuleId++, email: true, push: false })
 }
 
-function changeLead(rule: ReminderRule, lead: number): void {
-  rule.calendarMonth = lead === -1
-  rule.daysBefore = Math.max(0, lead)
+function changeUnit(rule: LeadDraft, unit: LeadUnit): void {
+  rule.unit = unit
+  if (unit === 'months' && rule.quantity !== '')
+    rule.quantity = Math.min(maxMonths.value, Math.max(1, rule.quantity))
 }
 
 async function load(): Promise<void> {
@@ -81,7 +112,7 @@ async function load(): Promise<void> {
 function openBill(bill: BillReminder): void {
   editingBill.value = bill
   editingReminder.value = null
-  draft.value = { name: bill.name, dueOn: '', rules: bill.rules.map(rule => ({ ...rule })) }
+  draft.value = { name: bill.name, dueOn: '', rules: bill.rules.map(leadDraft) }
   editorError.value = ''
   editorOpen.value = true
 }
@@ -89,9 +120,9 @@ function openBill(bill: BillReminder): void {
 function openPersonal(item?: PersonalReminder): void {
   editingBill.value = null
   editingReminder.value = item ?? null
+  const rules = item?.rules ?? [{ daysBefore: 0, calendarMonth: false, email: true, push: false }]
   draft.value = { name: item?.name ?? '', dueOn: item?.dueOn ?? walletDateToday(),
-    rules: item?.rules.map(rule => ({ ...rule })) ?? [] }
-  if (!item) addRule()
+    rules: rules.map(leadDraft) }
   editorError.value = ''
   editorOpen.value = true
 }
@@ -110,32 +141,50 @@ async function run(action: () => Promise<void>, success = ''): Promise<void> {
   } finally { busy.value = false }
 }
 
-function saveSettings(): Promise<void> {
-  return run(async () => {
+async function saveSettings(): Promise<void> {
+  if (settingsSaving.value) return
+  settingsSaving.value = true
+  try {
     await notificationsApi.settings({ ...settings.value, language: locale.value, sendTime: `${settings.value.sendTime}:00` })
-  }, t('notifications.saved'))
+    settingsFeedback.value = { message: t('notifications.saved'), error: false }
+  } catch (caught: unknown) {
+    settingsFeedback.value = { message: apiErrorMessage(caught, t('notifications.saveError')), error: true }
+  } finally { settingsSaving.value = false }
 }
 
 async function saveReminder(): Promise<void> {
   if (busy.value || !panel.value) return
-  const { rules } = draft.value
+  const { name, dueOn, rules } = draft.value
   if ((!editingBill.value && rules.length === 0) || rules.some(rule => !rule.email && !rule.push)) {
     editorError.value = t('notifications.rulesRequired')
     return
   }
+  if (rules.some(({ quantity, unit }) => typeof quantity !== 'number' || !Number.isInteger(quantity) ||
+      (unit === 'days' ? (quantity < 0 || quantity > 31) : (quantity < 1 || quantity > maxMonths.value))) ||
+      new Set(rules.map(rule => `${rule.unit}:${rule.quantity}`)).size !== rules.length) {
+    editorError.value = t(editingBill.value ? 'notifications.invalidBillLead' : 'notifications.invalidPersonalLead')
+    return
+  }
+  const savedRules: ReminderRule[] = rules.map(({ quantity, unit, email, push }) => {
+    const amount = Number(quantity)
+    if (unit === 'days') return { daysBefore: amount, calendarMonth: false, email, push }
+    if (amount === 1) return { daysBefore: 0, calendarMonth: true, email, push }
+    return { daysBefore: 0, calendarMonth: false, monthsBefore: amount, email, push }
+  })
   busy.value = true
   editorError.value = ''
   try {
     if (editingBill.value) {
-      await notificationsApi.bill(editingBill.value.id, rules)
-      editingBill.value.rules = rules
+      await notificationsApi.bill(editingBill.value.id, savedRules)
+      editingBill.value.rules = savedRules
+      reminderSaved.value = 'bill'
     } else {
-      const saved = await notificationsApi.reminder(editingReminder.value?.id, draft.value)
+      const saved = await notificationsApi.reminder(editingReminder.value?.id, { name, dueOn, rules: savedRules })
       panel.value.reminders = [...panel.value.reminders.filter(item => item.id !== saved.id), saved]
         .sort((left, right) => left.dueOn.localeCompare(right.dueOn) || left.name.localeCompare(right.name))
+      reminderSaved.value = 'personal'
     }
     editorOpen.value = false
-    status.value = t('notifications.saved')
   } catch (caught: unknown) {
     editorError.value = apiErrorMessage(caught, t('notifications.saveError'))
   } finally { busy.value = false }
@@ -209,19 +258,30 @@ watch([panel, () => route.query.bill], ([result, billId]) => {
         <section class="panel">
           <h2>{{ t('notifications.channels') }}</h2>
           <form class="delivery-settings" @submit.prevent="saveSettings">
-            <label class="channel"><input v-model="settings.email" type="checkbox" :disabled="busy" /> {{ t('notifications.email') }}</label>
+            <label class="channel"><input v-model="settings.email" type="checkbox" :disabled="settingsSaving" /> {{ t('notifications.email') }}</label>
             <span v-if="panel.emailAddress" class="muted delivery-address">{{ panel.emailAddress }}</span>
-            <label class="channel"><input v-model="settings.push" type="checkbox" :disabled="busy || !panel.pushPublicKey" /> {{ t('notifications.push') }}</label>
+            <label class="channel"><input v-model="settings.push" type="checkbox" :disabled="settingsSaving || !panel.pushPublicKey" /> {{ t('notifications.push') }}</label>
             <label class="time-field">
               {{ t('notifications.time') }}
-              <input v-model="settings.sendTime" type="time" required :disabled="busy" />
+              <input v-model="settings.sendTime" type="time" required :disabled="settingsSaving" />
             </label>
-            <el-button type="primary" native-type="submit" :disabled="busy">{{ t('finance.transactions.save') }}</el-button>
+            <el-button type="primary" native-type="submit" :loading="settingsSaving">{{ t('walletPlanning.save') }}</el-button>
+            <div class="settings-feedback">
+              <p v-if="settingsFeedback?.error" class="notice" role="alert">{{ settingsFeedback.message }}</p>
+              <p v-else class="success" role="status">{{ settingsFeedback?.message }}</p>
+            </div>
           </form>
         </section>
 
         <section class="panel">
-          <h2>{{ t('notifications.devices') }}</h2>
+          <div class="device-heading">
+            <h2>{{ t('notifications.devices') }}</h2>
+            <InfoTooltip
+              :label="t('notifications.pushHelpTitle')"
+              :text="[t('notifications.pushHelpEnable'), t('notifications.permissionDenied')].join('\n\n')"
+            />
+          </div>
+          <p class="muted">{{ t('notifications.pushHelp') }}</p>
           <p v-if="!panel.pushPublicKey" class="muted">{{ t('notifications.pushUnavailable') }}</p>
           <p v-else-if="!pushSupported" class="muted">{{ t('notifications.pushUnsupported') }}</p>
           <form v-else class="device-form" @submit.prevent="enablePush">
@@ -241,6 +301,7 @@ watch([panel, () => route.query.bill], ([result, billId]) => {
 
       <section class="panel">
         <h2>{{ t('notifications.bills') }}</h2>
+        <p v-if="reminderSaved === 'bill'" class="success" role="status">{{ t('notifications.remindersSaved') }}</p>
         <ul v-if="panel.bills.length" class="notification-list">
           <li v-for="bill in panel.bills" :key="bill.id">
             <div><strong>{{ bill.name }}</strong><small>{{ bill.walletName }} · {{ ruleSummary(bill.rules) || t('notifications.noRules') }}</small></div>
@@ -255,6 +316,7 @@ watch([panel, () => route.query.bill], ([result, billId]) => {
           <h2>{{ t('notifications.personal') }}</h2>
           <el-button type="primary" :disabled="busy" @click="openPersonal()">{{ t('notifications.addPersonal') }}</el-button>
         </div>
+        <p v-if="reminderSaved === 'personal'" class="success" role="status">{{ t('notifications.remindersSaved') }}</p>
         <ul v-if="panel.reminders.length" class="notification-list">
           <li v-for="item in panel.reminders" :key="item.id">
             <div><strong>{{ item.name }}</strong><small>{{ formatWalletDay(item.dueOn) }} · {{ ruleSummary(item.rules) }}</small></div>
@@ -271,33 +333,40 @@ watch([panel, () => route.query.bill], ([result, billId]) => {
 
   <AppDialog v-model="editorOpen" :icon="Bell" :busy="busy"
     :title="editingBill ? editingBill.name : t(editingReminder ? 'notifications.editPersonal' : 'notifications.addPersonal')"
-    :description="t(editingBill ? 'notifications.editBillHelp' : 'notifications.personalHelp')">
+    :description="t(editingBill ? 'notifications.editBillHelp' : showLeadTimes ? 'notifications.legacyPersonalHelp' : 'notifications.personalHelp')">
     <form class="app-dialog-form" @submit.prevent="saveReminder">
       <template v-if="!editingBill">
         <label>{{ t('notifications.name') }}<input v-model.trim="draft.name" maxlength="100" required :disabled="busy" /></label>
-        <label>{{ t('notifications.dueOn') }}<input v-model="draft.dueOn" type="date" :min="walletDateToday()" required :disabled="busy" /></label>
+        <label>{{ t(showLeadTimes ? 'notifications.dueOn' : 'notifications.sendOn') }}<input v-model="draft.dueOn" type="date" :min="walletDateToday()" required :disabled="busy" /></label>
       </template>
       <p v-if="draft.rules.length === 0" class="muted">{{ t('notifications.noRules') }}</p>
-      <fieldset v-for="(rule, index) in draft.rules" :key="index" class="rule-fields" :disabled="busy">
-        <label>
-          {{ t('notifications.lead') }}
-          <select :value="ruleLead(rule)" @change="changeLead(rule, Number(($event.target as HTMLSelectElement).value))">
-            <option v-for="lead in leadChoices" :key="lead" :value="lead"
-              :disabled="lead !== ruleLead(rule) && draft.rules.some(item => ruleLead(item) === lead)">{{ leadLabel(lead) }}</option>
-          </select>
-        </label>
+      <fieldset v-for="(rule, index) in draft.rules" :key="rule.id" class="rule-fields" :disabled="busy">
+        <div v-if="showLeadTimes" class="lead-fields">
+          <label>
+            {{ t('notifications.lead') }}
+            <input v-model.number="rule.quantity" type="number" step="1" :min="rule.unit === 'months' ? 1 : 0"
+              :max="rule.unit === 'months' ? maxMonths : 31" required />
+          </label>
+          <label>
+            {{ t('notifications.leadUnit') }}
+            <select :value="rule.unit" @change="changeUnit(rule, ($event.target as HTMLSelectElement).value as LeadUnit)">
+              <option value="days">{{ t('notifications.leadDays') }}</option>
+              <option value="months">{{ t('notifications.leadMonths') }}</option>
+            </select>
+          </label>
+        </div>
         <div class="rule-actions">
           <label class="channel"><input v-model="rule.email" type="checkbox" /> {{ t('notifications.email') }}</label>
           <label class="channel"><input v-model="rule.push" type="checkbox" /> {{ t('notifications.push') }}</label>
-          <el-button text type="danger" :aria-label="t('notifications.removeRule', { lead: leadLabel(ruleLead(rule)) })"
+          <el-button v-if="showLeadTimes" text type="danger" :aria-label="t('notifications.removeRule', { index: index + 1 })"
             :disabled="busy" @click="draft.rules.splice(index, 1)">{{ t('finance.transactions.delete') }}</el-button>
         </div>
       </fieldset>
-      <el-button :disabled="busy || leadToAdd === undefined" @click="addRule">{{ t('notifications.addRule') }}</el-button>
+      <el-button v-if="showLeadTimes" :disabled="busy || !leadToAdd" @click="addRule">{{ t('notifications.addRule') }}</el-button>
       <p v-if="editorError" class="notice" role="alert">{{ editorError }}</p>
       <div class="app-dialog-actions">
         <el-button :disabled="busy" @click="editorOpen = false">{{ t('finance.transactions.cancel') }}</el-button>
-        <el-button type="primary" native-type="submit" :loading="busy">{{ t('finance.transactions.save') }}</el-button>
+        <el-button type="primary" native-type="submit" :loading="busy">{{ t('walletPlanning.save') }}</el-button>
       </div>
     </form>
   </AppDialog>
@@ -316,12 +385,18 @@ watch([panel, () => route.query.bill], ([result, billId]) => {
 .notification-list li:last-child { padding-bottom: 0; }
 .notification-list small { display: block; margin-top: 4px; color: var(--color-muted); overflow-wrap: anywhere; }
 .delivery-settings { display: grid; justify-items: start; gap: 10px; }
+.settings-feedback { min-height: 1.5em; }
+.settings-feedback p { margin: 0; }
+.device-heading { display: flex; align-items: center; gap: 4px; }
+.device-heading h2 { margin: 0; }
 .delivery-address { overflow-wrap: anywhere; }
 .time-field { display: grid; gap: 4px; }
 .device-form, .reminder-actions, .rule-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .channel, .app-dialog-form .channel { display: inline-flex; align-items: center; gap: 6px; }
 .channel input[type='checkbox'] { width: 16px; height: 16px; min-height: 0; padding: 0; margin: 0; }
 .rule-fields { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 10px; border: 1px solid var(--color-border); border-radius: 8px; }
+.lead-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; }
+.lead-fields :is(input, select) { width: 100%; }
 .rule-actions .el-button { margin-left: auto; }
 @media (max-width: 750px) { .delivery-panels { grid-template-columns: 1fr; } }
 @media (max-width: 450px) { .notification-list li { flex-wrap: wrap; } }

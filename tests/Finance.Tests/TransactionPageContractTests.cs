@@ -23,6 +23,9 @@ public sealed class TransactionPageContractTests : IClassFixture<ApiContractTest
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
 
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/transactions/page?limit=101")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/transactions/page?sortBy=amount")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/transactions/page?sortBy=invalid&sortDirection=descending")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/transactions/page?sortBy=amount&sortDirection=descending")).StatusCode);
         var response = await client.GetAsync("/api/transactions/page?limit=1&kinds=expense");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var page = JsonDocument.Parse(await response.Content.ReadAsStringAsync());

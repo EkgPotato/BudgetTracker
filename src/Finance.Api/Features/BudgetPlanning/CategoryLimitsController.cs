@@ -7,8 +7,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace Finance.Api.Features.BudgetPlanning;
 
 public sealed record CategoryLimitResponse(Guid CategoryId, string CategoryName, decimal Planned, decimal Spent,
-    decimal Remaining, Guid Version);
-public sealed record CategoryLimitRequest(decimal Planned, Guid? Version = null);
+    decimal Remaining, Guid Version, string? Description);
+public sealed record CategoryLimitRequest(decimal Planned, Guid? Version = null, string? Description = null);
 
 [Route("api/budget-spaces/{walletId:guid}/category-limits")]
 public sealed class CategoryLimitsController(CategoryLimitsService limits) : AuthenticatedController
@@ -24,6 +24,8 @@ public sealed class CategoryLimitsController(CategoryLimitsService limits) : Aut
     {
         if (request.Planned <= 0 || !InputLimits.IsValidAmount(request.Planned))
             throw new ApiProblemException(StatusCodes.Status400BadRequest, "CategoryLimitAmountInvalid");
+        if (request.Description?.Length > InputLimits.DescriptionLength)
+            throw new ApiProblemException(StatusCodes.Status400BadRequest, "CategoryLimitDescriptionTooLong");
         await limits.SaveAsync(UserId, walletId, categoryId, ParseMonth(month), request, token);
         return NoContent();
     }

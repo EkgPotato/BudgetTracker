@@ -94,8 +94,8 @@ public sealed class ReminderWorker(IServiceScopeFactory scopes, TimeProvider tim
             }
             else
             {
-                var mail = services.GetRequiredService<IOptions<MailpitOptions>>().Value;
-                var link = mail.FrontendUrl.TrimEnd('/') + "/powiadomienia";
+                var mail = services.GetRequiredService<IOptions<SmtpOptions>>().Value;
+                var link = mail.FrontendUrl.TrimEnd('/') + "/notifications";
                 await services.GetRequiredService<IEmailSender>().SendReminderAsync(target.Email!, target.Source.Name,
                     target.Source.DueOn, target.Language, link, deadline.Token);
             }

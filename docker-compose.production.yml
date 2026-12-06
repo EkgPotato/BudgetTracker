@@ -41,13 +41,13 @@ services:
       ConnectionStrings__FinanceDb: ${PODLICZ_DATABASE_URL:?Set PODLICZ_DATABASE_URL}
       ReverseProxy__KnownProxy: ${PODLICZ_PROXY_IP:-172.29.81.2}
       DataProtection__KeyPath: /app/data-protection
-      Mailpit__Host: ${PODLICZ_SMTP_HOST:?Set PODLICZ_SMTP_HOST}
-      Mailpit__Port: ${PODLICZ_SMTP_PORT:-587}
-      Mailpit__From: ${PODLICZ_SMTP_FROM:?Set PODLICZ_SMTP_FROM}
-      Mailpit__User: ${PODLICZ_SMTP_USER:?Set PODLICZ_SMTP_USER}
-      Mailpit__Password: ${PODLICZ_SMTP_PASSWORD:?Set PODLICZ_SMTP_PASSWORD}
-      Mailpit__UseSsl: "true"
-      Mailpit__FrontendUrl: https://${PODLICZ_DOMAIN:?Set PODLICZ_DOMAIN}
+      Smtp__Host: ${PODLICZ_SMTP_HOST:?Set PODLICZ_SMTP_HOST}
+      Smtp__Port: ${PODLICZ_SMTP_PORT:-587}
+      Smtp__From: ${PODLICZ_SMTP_FROM:?Set PODLICZ_SMTP_FROM}
+      Smtp__User: ${PODLICZ_SMTP_USER:?Set PODLICZ_SMTP_USER}
+      Smtp__Password: ${PODLICZ_SMTP_PASSWORD:?Set PODLICZ_SMTP_PASSWORD}
+      Smtp__UseSsl: "true"
+      Smtp__FrontendUrl: https://${PODLICZ_DOMAIN:?Set PODLICZ_DOMAIN}
       WebPush__PublicKey: ${PODLICZ_VAPID_PUBLIC_KEY:-}
       WebPush__PrivateKey: ${PODLICZ_VAPID_PRIVATE_KEY:-}
       WebPush__Subject: ${PODLICZ_VAPID_SUBJECT:-}

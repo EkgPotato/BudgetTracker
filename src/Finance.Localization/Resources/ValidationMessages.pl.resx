@@ -35,7 +35,8 @@
   <data name="PasswordResetRequested" xml:space="preserve"><value>Jeśli z tym adresem jest powiązane potwierdzone konto, otrzymasz link do ustawienia nowego hasła.</value></data>
   <data name="PasswordResetLinkInvalid" xml:space="preserve"><value>Link do ustawienia nowego hasła wygasł lub jest nieprawidłowy. Poproś o nowy link.</value></data>
   <data name="PasswordResetEmailSubject" xml:space="preserve"><value>Ustaw nowe hasło do Podlicz</value></data>
-  <data name="PasswordResetEmailBody" xml:space="preserve"><value>Ustaw nowe hasło do Podlicz pod adresem {0}. Link wygaśnie za godzinę. Jeśli to nie Ty prosisz o zmianę hasła, możesz zignorować tę wiadomość.</value></data>
+  <data name="PasswordResetEmailBody" xml:space="preserve"><value>Użyj poniższego linku, aby ustawić nowe hasło. Link wygaśnie za godzinę. Jeśli to nie Ty prosisz o zmianę hasła, możesz zignorować tę wiadomość.</value></data>
+  <data name="PasswordResetEmailAction" xml:space="preserve"><value>Ustaw nowe hasło</value></data>
   <data name="EmailDeliveryFailed" xml:space="preserve"><value>Nie udało się wysłać wiadomości potwierdzającej. Spróbuj ponownie później.</value></data>
   <data name="OnboardingAccountRequired" xml:space="preserve"><value>Utwórz pierwsze konto przed zakończeniem konfiguracji.</value></data>
   <data name="CurrentPasswordInvalid" xml:space="preserve"><value>Bieżące hasło jest nieprawidłowe.</value></data>
@@ -50,9 +51,11 @@
   <data name="SmtpConfigurationInvalid" xml:space="preserve"><value>Skonfiguruj host SMTP oraz adres nadawcy.</value></data>
   <data name="SmtpTimeoutInvalid" xml:space="preserve"><value>Limit czasu SMTP musi być dodatni.</value></data>
   <data name="ConfirmationEmailSubject" xml:space="preserve"><value>Potwierdź konto w aplikacji Podlicz</value></data>
-  <data name="ConfirmationEmailBody" xml:space="preserve"><value>Potwierdź adres e-mail, otwierając link: {0}</value></data>
+  <data name="ConfirmationEmailBody" xml:space="preserve"><value>Potwierdź swój adres e-mail, aby zacząć korzystać z Podlicz.</value></data>
+  <data name="ConfirmationEmailAction" xml:space="preserve"><value>Potwierdź adres e-mail</value></data>
   <data name="ChangeEmailConfirmationSubject" xml:space="preserve"><value>Potwierdź nowy adres e-mail w aplikacji Podlicz</value></data>
-  <data name="ChangeEmailConfirmationBody" xml:space="preserve"><value>Potwierdź nowy adres e-mail, otwierając link: {0}</value></data>
+  <data name="ChangeEmailConfirmationBody" xml:space="preserve"><value>Potwierdź nowy adres e-mail, aby dokończyć aktualizację konta w Podlicz.</value></data>
+  <data name="ChangeEmailConfirmationAction" xml:space="preserve"><value>Potwierdź nowy adres</value></data>
   <data name="BudgetSharingNotFound" xml:space="preserve"><value>Ten portfel jest niedostępny.</value></data>
   <data name="BudgetSharingOwnerRequired" xml:space="preserve"><value>Tylko właściciel portfela może zarządzać dostępem.</value></data>
   <data name="BudgetSharingMemberNotFound" xml:space="preserve"><value>Ta osoba nie jest członkiem tego portfela.</value></data>
@@ -68,7 +71,8 @@
   <data name="BudgetInvitationExpired" xml:space="preserve"><value>To zaproszenie wygasło. Poproś właściciela portfela o nowy link.</value></data>
   <data name="BudgetInvitationSendFailed" xml:space="preserve"><value>Zapisano zaproszenie, ale wystąpił błąd wysyłki. Możesz ponowić wysyłkę.</value></data>
   <data name="BudgetInvitationEmailSubject" xml:space="preserve"><value>Zaproszenie do portfela w aplikacji Podlicz</value></data>
-  <data name="BudgetInvitationEmailBody" xml:space="preserve"><value>Masz zaproszenie do portfela „{0}” w aplikacji Podlicz. Otwórz poniższy link w ciągu 7 dni i zaloguj się na adres e-mail, na który wysłano zaproszenie.&#10;&#10;{1}</value></data>
+  <data name="BudgetInvitationEmailBody" xml:space="preserve"><value>Masz zaproszenie do portfela „{0}” w Podlicz. Możesz je przyjąć w ciągu 7 dni. Zaloguj się adresem, na który wysłano zaproszenie.</value></data>
+  <data name="BudgetInvitationEmailAction" xml:space="preserve"><value>Zobacz zaproszenie</value></data>
   <data name="AccountNameAlreadyExists" xml:space="preserve"><value>Konto o tej nazwie już istnieje w tym portfelu.</value></data>
   <data name="CategoryNameAlreadyExists" xml:space="preserve"><value>Kategoria o tej nazwie już istnieje na tym poziomie.</value></data>
   <data name="CategoryTypeConflict" xml:space="preserve"><value>Tę kategorię wykorzystują podkategorie, transakcje, limity lub rachunki cykliczne niezgodne z nowym typem.</value></data>
@@ -77,7 +81,9 @@
   <data name="TransactionVersionConflict" xml:space="preserve"><value>Transakcja uległa zmianie. Odśwież dane i spróbuj ponownie.</value></data>
   <data name="TransactionVersionRequired" xml:space="preserve"><value>Wersja transakcji jest wymagana.</value></data>
   <data name="TransactionPageInvalid" xml:space="preserve"><value>Sprawdź rozmiar i numer strony, typy transakcji oraz zakres dat.</value></data>
+  <data name="TransactionSortInvalid" xml:space="preserve"><value>Wybierz prawidłową kolumnę i kierunek sortowania.</value></data>
   <data name="CategoryLimitAmountInvalid" xml:space="preserve"><value>Wpisz dodatni limit kategorii z maksymalnie dwoma miejscami po przecinku.</value></data>
+  <data name="CategoryLimitDescriptionTooLong" xml:space="preserve"><value>Wpisz opis o długości do 500 znaków.</value></data>
   <data name="CategoryLimitConflict" xml:space="preserve"><value>Limit się zmienił. Odśwież dane i spróbuj ponownie.</value></data>
   <data name="RecurringBillInvalid" xml:space="preserve"><value>Wpisz nazwę rachunku, dodatnią kwotę, pierwszy termin i częstotliwość. Wybierz konto i kategorię wydatków.</value></data>
   <data name="RecurringPaymentInvalid" xml:space="preserve"><value>Wpisz poprawną datę zapłaty i dodatnią kwotę z maksymalnie dwoma miejscami po przecinku.</value></data>

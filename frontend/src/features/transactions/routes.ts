@@ -2,7 +2,7 @@ import type { RouteRecordRaw } from 'vue-router'
 
 export const transactionsRoutes: RouteRecordRaw[] = [
   {
-    path: '/transakcje',
+    path: '/transactions',
     name: 'transactions',
     component: () => import('./pages/TransactionsView.vue'),
     meta: { titleKey: 'nav.transactions', wallet: true },

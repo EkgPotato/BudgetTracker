@@ -217,6 +217,10 @@ namespace Finance.Infrastructure.Data.Migrations
                     b.Property<Guid>("CategoryId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<decimal>("Planned")
                         .HasPrecision(19, 4)
                         .HasColumnType("decimal(19,4)");

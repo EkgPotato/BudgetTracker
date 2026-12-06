@@ -19,7 +19,7 @@ public sealed class BudgetSpaceSharingService(
     ILookupNormalizer normalizer,
     IEmailSender emailSender,
     EmailDeliveryLimits mailLimits,
-    IOptions<MailpitOptions> mailOptions,
+    IOptions<SmtpOptions> mailOptions,
     TimeProvider clock,
     ILogger<BudgetSpaceSharingService> logger)
 {
@@ -97,6 +97,33 @@ public sealed class BudgetSpaceSharingService(
             return true;
         }, token);
 
+    public async Task<IReadOnlyList<ReceivedBudgetSpaceInvitationResponse>> GetReceivedAsync(string userId, CancellationToken token)
+    {
+        var now = UtcNow;
+        return await (from invitation in RecipientInvitations(userId)
+            join space in database.BudgetSpaces.AsNoTracking() on invitation.BudgetSpaceId equals space.Id
+            where space.IsActive && invitation.ClosedAtUtc == null && invitation.ExpiresAtUtc > now
+            orderby invitation.ExpiresAtUtc, space.Name, invitation.Id
+            select new ReceivedBudgetSpaceInvitationResponse(invitation.Id, space.Name, invitation.Role, invitation.ExpiresAtUtc))
+            .ToListAsync(token);
+    }
+
+    public async Task<BudgetSpaceInvitationAcceptanceResponse> AcceptReceivedAsync(string userId, Guid invitationId,
+        CancellationToken token)
+    {
+        var spaceId = await RecipientInvitations(userId).Where(invitation => invitation.Id == invitationId)
+            .Select(invitation => (Guid?)invitation.BudgetSpaceId).SingleOrDefaultAsync(token);
+        if (spaceId is not Guid walletId)
+            throw new ApiProblemException(404, "BudgetInvitationNotFound");
+        return await AcceptInvitationAsync(userId, walletId, invitationId, token);
+    }
+
+    private IQueryable<BudgetSpaceInvitation> RecipientInvitations(string userId) =>
+        from user in database.Users.AsNoTracking()
+        join invitation in database.BudgetSpaceInvitations.AsNoTracking() on user.NormalizedEmail equals invitation.NormalizedEmail
+        where user.Id == userId && user.EmailConfirmed
+        select invitation;
+
     public async Task<BudgetSpaceInvitationAcceptanceResponse> AcceptAsync(string userId,
         BudgetSpaceInvitationAcceptanceRequest request, CancellationToken token)
     {
@@ -105,16 +132,21 @@ public sealed class BudgetSpaceSharingService(
             throw new ApiProblemException(400, "BudgetInvitationInvalidToken");
 
         var hash = Hash(rawToken);
-        var invitationSpaceId = await database.BudgetSpaceInvitations.AsNoTracking()
+        var invitation = await database.BudgetSpaceInvitations.AsNoTracking()
             .Where(invite => invite.TokenHash == hash)
-            .Select(invite => (Guid?)invite.BudgetSpaceId)
+            .Select(invite => new { invite.Id, invite.BudgetSpaceId })
             .SingleOrDefaultAsync(token);
-        if (invitationSpaceId is not Guid spaceId)
+        if (invitation is null)
             throw new ApiProblemException(404, "BudgetInvitationNotFound");
 
-        return await MutateAsync(spaceId, async _ =>
+        return await AcceptInvitationAsync(userId, invitation.BudgetSpaceId, invitation.Id, token);
+    }
+
+    private Task<BudgetSpaceInvitationAcceptanceResponse> AcceptInvitationAsync(string userId, Guid spaceId,
+        Guid invitationId, CancellationToken token) =>
+        MutateAsync(spaceId, async _ =>
         {
-            var invitation = await database.BudgetSpaceInvitations.SingleAsync(invite => invite.TokenHash == hash, token);
+            var invitation = await database.BudgetSpaceInvitations.SingleAsync(invite => invite.Id == invitationId, token);
             var recipient = await database.Users.AsNoTracking().Where(user => user.Id == userId)
                 .Select(user => new { user.EmailConfirmed, user.NormalizedEmail }).SingleOrDefaultAsync(token);
             if (recipient is null || !recipient.EmailConfirmed ||
@@ -137,7 +169,6 @@ public sealed class BudgetSpaceSharingService(
             invitation.ClosedAtUtc = acceptedAt;
             return new BudgetSpaceInvitationAcceptanceResponse(spaceId);
         }, token);
-    }
 
     public Task ChangeRoleAsync(string userId, Guid spaceId, string memberId, BudgetSpaceRole role,
         CancellationToken token)
@@ -241,7 +272,7 @@ public sealed class BudgetSpaceSharingService(
             if (!Uri.TryCreate(mailOptions.Value.FrontendUrl, UriKind.Absolute, out var frontend) ||
                 frontend.Scheme is not ("http" or "https"))
                 throw new InvalidOperationException("Invalid frontend URL.");
-            var link = new Uri(frontend, $"/zaproszenie#token={delivery.Token}").AbsoluteUri;
+            var link = new Uri(frontend, $"/wallet-invitation#token={delivery.Token}").AbsoluteUri;
             await emailSender.SendBudgetSpaceInvitationAsync(delivery.Email, delivery.SpaceName, link, token);
         }
         catch (Exception exception) when (exception is SmtpException or InvalidOperationException or FormatException)

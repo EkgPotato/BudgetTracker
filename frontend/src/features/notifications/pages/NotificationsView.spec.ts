@@ -20,9 +20,9 @@ function panel(): NotificationPanel {
   }
 }
 
-async function openPanel(path = '/powiadomienia') {
+async function openPanel(path = '/notifications') {
   const router = createRouter({ history: createMemoryHistory(), routes: [
-    { path: '/powiadomienia', component: NotificationsView },
+    { path: '/notifications', component: NotificationsView },
   ] })
   await router.push(path)
   const wrapper = mount(NotificationsView, { global: {
@@ -44,14 +44,15 @@ describe('notification panel', () => {
   })
 
   it('opens the requested bill and saves separate email and push lead times', async () => {
-    const wrapper = await openPanel('/powiadomienia?bill=internet')
+    const wrapper = await openPanel('/notifications?bill=internet')
     const dialog = wrapper.get('[role="dialog"]')
     expect(dialog.get('h2').text()).toBe('Internet')
     const addRule = () => dialog.findAll('button').find(button => button.text() === 'Add lead time')!.trigger('click')
     await addRule()
     await addRule()
-    await dialog.findAll('select')[0]!.setValue('-1')
-    await dialog.findAll('select')[1]!.setValue('3')
+    await dialog.findAll('select')[0]!.setValue('months')
+    await dialog.findAll('input[type="number"]')[0]!.setValue('2')
+    await dialog.findAll('input[type="number"]')[1]!.setValue('3')
     const channels = dialog.findAll('input[type="checkbox"]')
     await channels[2]!.setValue(false)
     await channels[3]!.setValue(true)
@@ -59,10 +60,10 @@ describe('notification panel', () => {
     await flushPromises()
 
     expect(mocks.bill).toHaveBeenCalledWith('internet', [
-      { daysBefore: 0, calendarMonth: true, email: true, push: false },
+      { daysBefore: 0, calendarMonth: false, monthsBefore: 2, email: true, push: false },
       { daysBefore: 3, calendarMonth: false, email: false, push: true },
     ])
-    expect(wrapper.text()).toContain('1 calendar month before (Email)')
+    expect(wrapper.text()).toContain('2 calendar months before (Email)')
     expect(wrapper.text()).toContain('3 days before (Push)')
     wrapper.unmount()
   })
@@ -74,12 +75,49 @@ describe('notification panel', () => {
     const dialog = wrapper.get('[role="dialog"]')
     const date = dialog.get<HTMLInputElement>('input[type="date"]')
     expect(date.element.value).toBe(walletDateToday())
+    expect(dialog.find('input[type="number"]').exists()).toBe(false)
     await dialog.get('input:not([type])').setValue('Insurance renewal')
     await dialog.get('form').trigger('submit')
     await flushPromises()
 
-    expect(mocks.reminder).toHaveBeenCalledWith(undefined, expect.objectContaining({ name: 'Insurance renewal', dueOn: walletDateToday() }))
+    expect(mocks.reminder).toHaveBeenCalledWith(undefined, {
+      name: 'Insurance renewal', dueOn: walletDateToday(),
+      rules: [{ daysBefore: 0, calendarMonth: false, email: true, push: false }],
+    })
     expect(wrapper.text()).toContain('Insurance renewal')
+    wrapper.unmount()
+  })
+
+  it('keeps an existing personal month rule and its channels editable', async () => {
+    const data = panel()
+    const rule = { daysBefore: 0, calendarMonth: true, email: false, push: true }
+    data.reminders = [{ id: 'renewal', name: 'Renewal', dueOn: walletDateToday(), rules: [rule] }]
+    mocks.get.mockResolvedValue(data)
+    mocks.reminder.mockImplementation(async (id, draft) => ({ id, ...draft }))
+    const wrapper = await openPanel()
+    await wrapper.findAll('button').find(button => button.text() === 'Edit')!.trigger('click')
+    const dialog = wrapper.get('[role="dialog"]')
+    expect(dialog.get<HTMLSelectElement>('select').element.value).toBe('months')
+    expect(dialog.get<HTMLInputElement>('input[type="number"]').element.value).toBe('1')
+    await dialog.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(mocks.reminder).toHaveBeenCalledWith('renewal', {
+      name: 'Renewal', dueOn: walletDateToday(), rules: [rule],
+    })
+    wrapper.unmount()
+  })
+
+  it('shows save feedback within delivery settings', async () => {
+    const wrapper = await openPanel()
+    const delivery = wrapper.get('.delivery-settings')
+    expect(delivery.get('button').text()).toBe('Save')
+    expect(delivery.get('[role="status"]').text()).toBe('')
+    await delivery.trigger('submit')
+    await flushPromises()
+
+    expect(delivery.get('[role="status"]').text()).toBe('Notification settings saved.')
+    expect(delivery.get('button').text()).toBe('Save')
     wrapper.unmount()
   })
 })

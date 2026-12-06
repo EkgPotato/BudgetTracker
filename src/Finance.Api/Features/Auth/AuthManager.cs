@@ -23,7 +23,7 @@ public sealed class AuthManager(
     IOnboardingService onboardingService,
     IEmailSender emailSender,
     EmailDeliveryLimits mailLimits,
-    IOptions<MailpitOptions> mailpitOptions,
+    IOptions<SmtpOptions> smtpOptions,
     ILogger<AuthManager> logger) : IAuthManager
 {
     public async Task<IdentityResult> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken)
@@ -134,27 +134,39 @@ public sealed class AuthManager(
         var user = await users.FindByEmailAsync(email.Trim());
         if (user is null || !user.EmailConfirmed) return;
         var token = EncodeToken(await users.GeneratePasswordResetTokenAsync(user));
-        var link = $"{FrontendOrigin()}/reset-hasla#resetUserId={Uri.EscapeDataString(user.Id)}&resetToken={token}";
+        var link = $"{FrontendOrigin()}/reset-password#resetUserId={Uri.EscapeDataString(user.Id)}&resetToken={token}";
         await emailSender.SendPasswordResetAsync(user.Email!, link, cancellationToken);
+    }
+
+    public async Task<string?> GetPasswordResetAccountAsync(PasswordResetLinkRequest request)
+    {
+        var link = await ReadPasswordResetLinkAsync(request.UserId!, request.Token!);
+        if (link is not { } valid || valid.User.Email is not { } email ||
+            !await users.VerifyUserTokenAsync(valid.User, PasswordResetTokenOptions.ProviderName, "ResetPassword", valid.Token))
+            return null;
+
+        var separator = email.LastIndexOf('@');
+        return separator > 0 ? $"{email[0]}•••{email[separator..]}" : "•••";
     }
 
     public async Task<IdentityResult> ResetPasswordAsync(ResetPasswordRequest request)
     {
-        var user = await users.FindByIdAsync(request.UserId!);
-        if (user is null || !user.EmailConfirmed)
+        var link = await ReadPasswordResetLinkAsync(request.UserId!, request.Token!);
+        if (link is not { } valid)
             return IdentityResult.Failed(new IdentityError { Code = nameof(IdentityErrorDescriber.InvalidToken) });
 
+        valid.User.LockoutEnd = null;
+        valid.User.AccessFailedCount = 0;
+        return await users.ResetPasswordAsync(valid.User, valid.Token, request.NewPassword!);
+    }
+
+    private async Task<(FinanceUser User, string Token)?> ReadPasswordResetLinkAsync(string userId, string encodedToken)
+    {
         string token;
-        try { token = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(request.Token!)); }
-        catch (FormatException)
-        {
-            return IdentityResult.Failed(new IdentityError { Code = nameof(IdentityErrorDescriber.InvalidToken) });
-        }
-
-        // Identity saves these changes together with the password and security stamp after token validation.
-        user.LockoutEnd = null;
-        user.AccessFailedCount = 0;
-        return await users.ResetPasswordAsync(user, token, request.NewPassword!);
+        try { token = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(encodedToken)); }
+        catch (FormatException) { return null; }
+        var user = await users.FindByIdAsync(userId);
+        return user is { EmailConfirmed: true } ? (user, token) : null;
     }
 
     public async Task<AuthUserResponse?> GetCurrentUserAsync(ClaimsPrincipal principal)
@@ -269,7 +281,7 @@ public sealed class AuthManager(
 
     private string FrontendOrigin()
     {
-        if (!Uri.TryCreate(mailpitOptions.Value.FrontendUrl, UriKind.Absolute, out var frontend) ||
+        if (!Uri.TryCreate(smtpOptions.Value.FrontendUrl, UriKind.Absolute, out var frontend) ||
             frontend.Scheme is not ("http" or "https") || frontend.AbsolutePath != "/" ||
             frontend.Query.Length > 0 || frontend.Fragment.Length > 0 || frontend.UserInfo.Length > 0)
             throw new InvalidOperationException("Configure an absolute HTTP or HTTPS frontend URL.");

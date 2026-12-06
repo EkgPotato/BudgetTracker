@@ -11,6 +11,12 @@ export type BudgetSpaceRole = 'owner' | 'editor'
 export interface BudgetSpace { id: string; name: string; isActive: boolean; role: BudgetSpaceRole; isShared: boolean }
 export interface BudgetSpaceMember { userId: string; displayName: string; role: BudgetSpaceRole }
 export interface BudgetSpaceInvitation { id: string; email: string; role: BudgetSpaceRole; expiresAtUtc: string }
+export interface ReceivedBudgetSpaceInvitation {
+  id: string
+  budgetSpaceName: string
+  role: BudgetSpaceRole
+  expiresAtUtc: string
+}
 export interface BudgetSpaceSharing { members: BudgetSpaceMember[]; invitations: BudgetSpaceInvitation[] }
 export interface TransferAccount { id: string; name: string; budgetSpaceId: string; budgetSpaceName: string }
 export interface Account { id: string; budgetSpaceId: string; budgetSpaceName?: string; name: string; description?: string | null; type: AccountType; currency: string; balance: number; isActive: boolean }

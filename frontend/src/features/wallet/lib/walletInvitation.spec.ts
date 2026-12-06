@@ -20,7 +20,7 @@ describe('wallet invitation navigation', () => {
   it('keeps the invitation through sign-in and onboarding without carrying the token in their URLs', async () => {
     await router.replace('/zaproszenie#token=test-invitation')
     expect(router.currentRoute.value.path).toBe('/auth')
-    expect(router.currentRoute.value.query.redirect).toBe('/zaproszenie')
+    expect(router.currentRoute.value.query.redirect).toBe('/wallet-invitation')
     expect(router.currentRoute.value.fullPath).not.toContain('test-invitation')
     expect(walletInvitation()).toBe('test-invitation')
 
@@ -29,11 +29,11 @@ describe('wallet invitation navigation', () => {
     session.publish(user)
     await router.push(authReturnPath(router.currentRoute.value.query.redirect))
     expect(router.currentRoute.value.path).toBe('/onboarding')
-    expect(router.currentRoute.value.query.redirect).toBe('/zaproszenie')
+    expect(router.currentRoute.value.query.redirect).toBe('/wallet-invitation')
 
     session.updateUser({ ...user, onboardingCompleted: true })
     await router.push(authReturnPath(router.currentRoute.value.query.redirect))
-    expect(router.currentRoute.value.fullPath).toBe('/zaproszenie')
+    expect(router.currentRoute.value.fullPath).toBe('/wallet-invitation')
     expect(walletInvitation()).toBe('test-invitation')
   })
 })

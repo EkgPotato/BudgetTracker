@@ -110,7 +110,6 @@ onBeforeUnmount(() => {
           <span class="section-eyebrow">{{ t('finance.transfer.formKicker') }}</span>
           <h2 id="transfer-form-title">{{ t('finance.transfer.formTitle') }}</h2>
         </div>
-        <span class="transfer-mark" aria-hidden="true">⇄</span>
       </div>
 
       <form novalidate @submit.prevent="save">
@@ -151,10 +150,10 @@ onBeforeUnmount(() => {
         <ElCheckbox v-if="copy" v-model="form.shareNote" :disabled="busy">{{ t('transactionTools.shareTransferNote') }}</ElCheckbox>
         <p v-if="error" class="notice">{{ error }}</p>
         <p v-if="refreshWarning" class="notice" role="alert">{{ refreshWarning }}</p>
+        <p v-if="done" class="success transfer-success" role="status">{{ done }}</p>
         <div class="transfer-actions">
           <el-button v-if="copy" :disabled="busy" @click="emit('cancel')">{{ t('finance.transactions.cancel') }}</el-button>
           <el-button type="primary" native-type="submit" class="transfer-submit" :disabled="busy || accounts.length < 2 || !form.sourceAccountId || !form.destinationAccountId">{{ busy ? t('finance.transfer.saving') : t('finance.transfer.submit') }}</el-button>
-          <p v-if="done" class="success">{{ done }}</p>
         </div>
       </form>
     </section>
@@ -246,18 +245,6 @@ onBeforeUnmount(() => {
   margin: 7px 0 0;
 }
 
-.transfer-mark {
-  display: grid;
-  place-items: center;
-  flex: 0 0 42px;
-  width: 42px;
-  height: 42px;
-  border-radius: 13px;
-  background: var(--color-transfer-soft);
-  color: var(--color-transfer);
-  font-size: 20px;
-}
-
 .transfer-card form {
   margin-top: 24px;
   gap: 20px;
@@ -325,17 +312,23 @@ onBeforeUnmount(() => {
 
 .transfer-actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
-  gap: 16px;
+  gap: 8px;
   margin-top: 2px;
 }
 
+.transfer-actions > .el-button {
+  margin-inline-start: 0;
+}
+
 .transfer-submit {
-  min-width: 174px;
+  min-width: min(174px, 100%);
   padding-inline: 20px;
 }
 
-.transfer-actions .success {
+.transfer-success {
   margin: 0;
   font-size: 13px;
 }
@@ -372,15 +365,6 @@ onBeforeUnmount(() => {
   .transfer-arrow {
     transform: rotate(90deg);
     margin: 0 auto;
-  }
-
-  .transfer-actions {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .transfer-submit {
-    width: 100%;
   }
 }
 </style>

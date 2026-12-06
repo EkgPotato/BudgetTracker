@@ -62,7 +62,7 @@ For HTTPS in Docker, generate a development certificate and use the configuratio
 
 ## Production on a VPS
 
-Use the standalone `docker-compose.production.yml` on a Linux VPS with Docker Compose. Point the domain's DNS records at the VPS and make TCP 80 and 443 reachable for Caddy. Keep frontend and API on this same HTTPS origin. SQL Server, the API and Nginx run on Docker networks without published ports. Configure an SMTP provider with STARTTLS, authenticated credentials and a verified sender.
+Use the standalone `docker-compose.production.yml` on a Linux VPS with Docker Compose. Point the domain's DNS records at the VPS and make TCP 80 and 443 reachable for Caddy. Keep frontend and API on this same HTTPS origin. SQL Server, the API and Nginx run on Docker networks without published ports. Production uses Mailgun over authenticated SMTP with STARTTLS. Use port 587 and the SMTP host for your verified sending domain's region. Set the SMTP username, password and sender in the deployment environment. Mailpit is used by the local Compose stack.
 
 1. Copy `deploy/production.env.example` to `.env.production`, set the domain, replace the example credentials and restrict access to that file. Keep the environment file and backups outside the build context or in its ignored paths. If you change the ingress subnet, set the Caddy IP within that subnet. The API accepts forwarded headers from that address only.
 2. Start SQL Server for first-time provisioning with `docker compose --env-file .env.production -f docker-compose.production.yml up -d sqlserver`. Using `sqlcmd` inside the container with an administrative account, create the `Finance` database and the two SQL logins and database users from the environment file. Grant the runtime account `db_datareader` and `db_datawriter` in `Finance`. Grant the dedicated migration user `db_owner` in `Finance`. Keep both accounts separate from `sa`.
@@ -116,7 +116,7 @@ dotnet ef database update --project src/Finance.Infrastructure --startup-project
 
 Apply the migrations before deploying the updated API. `EnforceRootCategoryNames` adds a unique index on root names per wallet and transaction type. For existing duplicates, it keeps one name and assigns available numeric suffixes to the others while retaining category IDs and their transaction and subcategory references. Deploy the frontend and API together so the frontend can read the standardized error details and confirm email changes.
 
-Wallet invitations use the same SMTP configuration as email confirmation. Set `Mailpit__FrontendUrl` (or `FINANCE_FRONTEND_URL` with Docker Compose) to the public frontend address so recipients can open their invitation.
+Wallet invitations use the same SMTP configuration as email confirmation. The production frontend URL comes from `PODLICZ_DOMAIN`. For local links, set `FINANCE_FRONTEND_URL` with Docker Compose or `Mailpit__FrontendUrl` when running the API directly.
 
 Reminder emails reuse the same SMTP settings. Enable Web Push by generating a VAPID key pair once (for example with `npx web-push generate-vapid-keys`) and setting `PODLICZ_VAPID_PUBLIC_KEY`, `PODLICZ_VAPID_PRIVATE_KEY`, and `PODLICZ_VAPID_SUBJECT` in the Compose environment. Use a contact such as `mailto:ops@example.com` for the subject. Keep the private key in deployment secrets and reuse the pair across releases. Devices must subscribe again after a key rotation. Push requires HTTPS in production.
 

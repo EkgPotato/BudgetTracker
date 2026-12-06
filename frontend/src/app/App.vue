@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { Bell, CalendarClock, ChartNoAxesColumn, ChevronLeft, CreditCard, FolderTree, House, LogOut, Plus, ReceiptText, Users, WalletCards } from '@lucide/vue'
+import { Bell, CalendarClock, ChevronLeft, CreditCard, FolderTree, House, LogOut, Mail, Plus, ReceiptText, Users, WalletCards } from '@lucide/vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, apiErrorMessage, onWalletAccessLost, restoreSession } from '@/shared/api/client'
 import { brandAssets, productName } from '@/shared/config/product'
@@ -43,12 +43,12 @@ function toggleSidebar(): void {
 }
 const links = [
   { to: '/', labelKey: 'nav.overview', icon: House },
-  { to: '/transakcje', labelKey: 'nav.transactions', icon: ReceiptText },
-  { to: '/konta', labelKey: 'nav.accounts', icon: CreditCard },
-  { to: '/kategorie', labelKey: 'nav.categories', icon: FolderTree },
-  { to: '/raporty', labelKey: 'nav.reports', icon: ChartNoAxesColumn },
-  { to: '/rachunki-cykliczne', labelKey: 'nav.recurringBills', icon: CalendarClock },
-  { to: '/powiadomienia', labelKey: 'nav.notifications', icon: Bell },
+  { to: '/transactions', labelKey: 'nav.transactions', icon: ReceiptText },
+  { to: '/accounts', labelKey: 'nav.accounts', icon: CreditCard },
+  { to: '/categories', labelKey: 'nav.categories', icon: FolderTree },
+  { to: '/recurring-bills', labelKey: 'nav.recurringBills', icon: CalendarClock },
+  { to: '/notifications', labelKey: 'nav.notifications', icon: Bell },
+  { to: '/invitations', labelKey: 'sharing.receivedInvitations', icon: Mail },
 ]
 
 async function logout(): Promise<void> {
@@ -154,8 +154,8 @@ watch(activeId, () => { sharingDialog.value = false })
         </RouterLink>
       </nav>
       <div class="sidebar-account">
-        <RouterLink class="avatar" to="/profil" :aria-label="t('app.openProfile')">{{ user?.email?.slice(0, 2).toUpperCase() || productName[0] }}</RouterLink>
-        <RouterLink class="account-details" to="/profil" :aria-label="t('app.openProfile')"><strong>{{ user?.displayName || user?.email || t('app.defaultUser') }}</strong><small>{{ user?.email || productName }}</small></RouterLink>
+        <RouterLink class="avatar" to="/profile" :aria-label="t('app.openProfile')">{{ user?.email?.slice(0, 2).toUpperCase() || productName[0] }}</RouterLink>
+        <RouterLink class="account-details" to="/profile" :aria-label="t('app.openProfile')"><strong>{{ user?.displayName || user?.email || t('app.defaultUser') }}</strong><small>{{ user?.email || productName }}</small></RouterLink>
         <button class="logout-button" type="button" :aria-label="t('app.logout')" :disabled="logoutBusy" @click="logout"><LogOut :size="15" /><span>{{ t('app.logout') }}</span></button>
       </div>
     </aside>
@@ -163,7 +163,7 @@ watch(activeId, () => { sharingDialog.value = false })
       <p v-if="logoutError" class="notice" role="alert">{{ logoutError }}</p>
       <header class="app-header">
         <h1>{{ title }}</h1>
-        <div class="header-actions"><ThemeToggle /><LanguageSelector /><RouterLink v-if="active" class="button primary add-transaction-button" :to="{ path: '/transakcje', query: { add: '1' } }"><Plus :size="17" /><span>{{ t('app.addExpense') }}</span></RouterLink></div>
+        <div class="header-actions"><ThemeToggle /><LanguageSelector /><RouterLink v-if="active" class="button primary add-transaction-button" :to="{ path: '/transactions', query: { add: '1' } }"><Plus :size="17" /><span>{{ t('app.addExpense') }}</span></RouterLink></div>
       </header>
       <div class="compact-wallet" :aria-label="t('finance.accounts.budgetSpace')">
         <el-select v-if="active" class="compact-wallet-select" :model-value="activeId" :aria-label="t('finance.accounts.budgetSpace')" @update:model-value="select">

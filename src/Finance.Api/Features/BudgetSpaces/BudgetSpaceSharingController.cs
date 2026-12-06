@@ -60,4 +60,13 @@ public sealed class BudgetSpaceSharingController(BudgetSpaceSharingService shari
     public async Task<ActionResult<BudgetSpaceInvitationAcceptanceResponse>> Accept(BudgetSpaceInvitationAcceptanceRequest request,
         CancellationToken token)
         => Ok(await sharing.AcceptAsync(UserId, request, token));
+
+    [HttpGet("invitations")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult<IReadOnlyList<ReceivedBudgetSpaceInvitationResponse>>> GetReceived(CancellationToken token)
+        => Ok(await sharing.GetReceivedAsync(UserId, token));
+
+    [HttpPost("invitations/{invitationId:guid}/accept")]
+    public async Task<ActionResult<BudgetSpaceInvitationAcceptanceResponse>> AcceptReceived(Guid invitationId, CancellationToken token)
+        => Ok(await sharing.AcceptReceivedAsync(UserId, invitationId, token));
 }

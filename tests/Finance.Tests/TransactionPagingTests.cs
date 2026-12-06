@@ -42,6 +42,37 @@ public sealed class TransactionPagingTests
     }
 
     [Fact]
+    public async Task Page_sorts_signed_amounts_before_taking_page_and_orders_ties_by_recency()
+    {
+        await using var database = CreateDatabase();
+        var account = new Account { Name = "Account", BudgetSpace = BudgetSpaceFixture.Create("owner", "Budget") };
+        var day = new DateOnly(2026, 11, 1);
+        var older = new FinancialTransaction { Account = account, Kind = TransactionKind.Expense, Amount = 10m, OccurredOn = day };
+        var newer = new FinancialTransaction { Account = account, Kind = TransactionKind.TransferDebit, Amount = 10m, OccurredOn = day.AddDays(1) };
+        var income = new FinancialTransaction { Account = account, Kind = TransactionKind.Income, Amount = 1m, OccurredOn = day };
+        database.AddRange(account, older, newer, income);
+        await database.SaveChangesAsync();
+        var service = new TransactionsService(database);
+
+        var highest = await service.GetTransactionPageAsync("owner", new TransactionPageQuery
+        {
+            SortBy = TransactionSortColumn.Amount, SortDirection = TransactionSortDirection.Descending, Limit = 1
+        }, CancellationToken.None);
+        var firstAscending = await service.GetTransactionPageAsync("owner", new TransactionPageQuery
+        {
+            SortBy = TransactionSortColumn.Amount, SortDirection = TransactionSortDirection.Ascending, Limit = 1
+        }, CancellationToken.None);
+        var secondAscending = await service.GetTransactionPageAsync("owner", new TransactionPageQuery
+        {
+            SortBy = TransactionSortColumn.Amount, SortDirection = TransactionSortDirection.Ascending, Offset = 1, Limit = 1
+        }, CancellationToken.None);
+
+        Assert.Equal(income.Id, Assert.Single(highest.Items).Id);
+        Assert.Equal(newer.Id, Assert.Single(firstAscending.Items).Id);
+        Assert.Equal(older.Id, Assert.Single(secondAscending.Items).Id);
+    }
+
+    [Fact]
     public async Task Balances_and_report_include_only_correct_transaction_types()
     {
         await using var database = CreateDatabase();

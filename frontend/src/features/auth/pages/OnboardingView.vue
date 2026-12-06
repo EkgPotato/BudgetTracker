@@ -8,6 +8,7 @@ import BrandLogo from '@/app/components/BrandLogo.vue'
 import LanguageSelector from '@/app/components/LanguageSelector.vue'
 import { t } from '@/shared/i18n/index'
 import { authReturnPath } from '@/features/wallet/lib/walletInvitation'
+import InfoTooltip from '@/shared/ui/InfoTooltip.vue'
 
 const session = useSessionStore()
 const router = useRouter()
@@ -47,11 +48,38 @@ async function finish() {
       <p class="muted">{{ t('onboarding.description') }}</p>
       <form @submit.prevent="finish">
         <label>{{ t('onboarding.displayName') }}<el-input v-model.trim="displayName" required :placeholder="t('onboarding.displayNamePlaceholder')" /></label>
-        <label>{{ t('onboarding.spaceName') }}<el-input v-model.trim="spaceName" required :placeholder="t('onboarding.spaceNamePlaceholder')" /></label>
-        <label>{{ t('onboarding.accountName') }}<el-input v-model.trim="accountName" required :placeholder="t('onboarding.accountNamePlaceholder')" /></label>
+        <div class="onboarding-field">
+          <div class="field-heading">
+            <label for="setup-budget">{{ t('onboarding.spaceName') }}</label>
+            <InfoTooltip :label="t('onboarding.spaceNameHelpLabel')" :text="t('onboarding.spaceNameHelp')" />
+          </div>
+          <el-input id="setup-budget" v-model.trim="spaceName" required :placeholder="t('onboarding.spaceNamePlaceholder')" />
+        </div>
+        <div class="onboarding-field">
+          <div class="field-heading">
+            <label for="setup-account">{{ t('onboarding.accountName') }}</label>
+            <InfoTooltip :label="t('onboarding.accountNameHelpLabel')" :text="t('onboarding.accountNameHelp')" />
+          </div>
+          <el-input id="setup-account" v-model.trim="accountName" required :placeholder="t('onboarding.accountNamePlaceholder')" />
+        </div>
         <div class="form-grid">
-          <label>{{ t('onboarding.accountType') }}<el-select v-model="type"><el-option value="bank" :label="t('onboarding.bank')" /><el-option value="savings" :label="t('onboarding.savings')" /></el-select></label>
-          <label>{{ t('onboarding.openingBalance') }}<el-input-number v-model="openingBalance" :min="0" :step="0.01" :precision="2" controls-position="right" /></label>
+          <div class="onboarding-field">
+            <div class="field-heading">
+              <label for="setup-account-type">{{ t('onboarding.accountType') }}</label>
+              <InfoTooltip :label="t('onboarding.accountTypeHelpLabel')" :text="t('onboarding.accountTypeHelp')" />
+            </div>
+            <el-select id="setup-account-type" v-model="type">
+              <el-option value="bank" :label="t('onboarding.bank')" />
+              <el-option value="savings" :label="t('onboarding.savings')" />
+            </el-select>
+          </div>
+          <div class="onboarding-field">
+            <div class="field-heading">
+              <label for="setup-opening-balance">{{ t('onboarding.openingBalance') }}</label>
+              <InfoTooltip :label="t('onboarding.openingBalanceHelpLabel')" :text="t('onboarding.openingBalanceHelp')" />
+            </div>
+            <el-input-number id="setup-opening-balance" v-model="openingBalance" :min="0" :step="0.01" :precision="2" controls-position="right" />
+          </div>
         </div>
         <p v-if="error" class="notice" role="alert">{{ error }}</p>
         <el-button type="primary" native-type="submit" :loading="busy">{{ busy ? t('onboarding.saving') : t('onboarding.finish') }}</el-button>
@@ -97,6 +125,17 @@ async function finish() {
 
 .form-grid .el-input-number {
   width: 100%;
+}
+
+.onboarding-field {
+  display: grid;
+  gap: 4px;
+}
+
+.field-heading {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .onboarding-card form {

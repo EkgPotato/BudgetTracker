@@ -206,6 +206,7 @@ function endRule(rule: BillSchedule): void {
 
 <template>
   <div class="bills-page">
+    <p class="muted bill-intro">{{ t('recurringBills.intro') }}</p>
     <div v-if="status" class="success" role="status">{{ status }}</div>
     <div v-if="actionError" class="notice" role="alert">{{ actionError }}</div>
     <p v-if="loading" class="muted" role="status">{{ t('walletPlanning.loading') }}</p>
@@ -251,7 +252,7 @@ function endRule(rule: BillSchedule): void {
                 :row-name="rule.name"
                 :actions="[
                   { label: t('walletPlanning.edit'), run: () => openRule(rule) },
-                  { label: t('nav.notifications'), run: () => router.push({ path: '/powiadomienia', query: { bill: rule.id } }) },
+                  { label: t('nav.notifications'), run: () => router.push({ path: '/notifications', query: { bill: rule.id } }) },
                   { label: t('recurringBills.end'), run: () => endRule(rule), danger: true },
                 ]"
               />
@@ -330,6 +331,8 @@ function endRule(rule: BillSchedule): void {
   display: grid;
   gap: 18px;
 }
+
+.bill-intro { margin: 0; }
 
 .panel-title {
   flex-wrap: wrap;

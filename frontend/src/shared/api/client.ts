@@ -1,6 +1,6 @@
 import { locale, t } from '@/shared/i18n/index'
 import { useSessionStore, type AuthUser } from '@/shared/stores/session'
-import type { Account, AccountType, BudgetSpace, BudgetSpaceRole, BudgetSpaceSharing, Category, Dashboard, DateRangeReport, MonthlyReport, OperationKind, Transaction, TransactionKind, TransferAccount } from './types'
+import type { Account, AccountType, BudgetSpace, BudgetSpaceRole, BudgetSpaceSharing, Category, Dashboard, DateRangeReport, MonthlyReport, OperationKind, ReceivedBudgetSpaceInvitation, Transaction, TransactionKind, TransferAccount } from './types'
 import '@/shared/i18n/locales/sessionRecovery'
 
 const apiBaseUrl = '/api'
@@ -12,7 +12,11 @@ export type TransferCopy = Omit<CreateTransferRequest, 'occurredOn' | 'descripti
 export interface CompleteOnboardingRequest { displayName: string; budgetSpaceName: string; accountName: string; accountType: AccountType; openingBalance: number }
 export interface ChangeEmailRequest { newEmail: string; currentPassword: string }
 export interface ChangePasswordRequest { currentPassword: string; newPassword: string }
-export interface TransactionPageRequest { offset: number; limit: number; budgetSpaceId?: string; from?: string; to?: string; kinds?: OperationKind[]; accountIds?: string[]; categoryIds?: string[] }
+export interface TransactionSort {
+  sortBy: 'kind' | 'category' | 'subcategory' | 'account' | 'date' | 'amount'
+  sortDirection: 'descending' | 'ascending'
+}
+export interface TransactionPageRequest extends Partial<TransactionSort> { offset: number; limit: number; budgetSpaceId?: string; from?: string; to?: string; kinds?: OperationKind[]; accountIds?: string[]; categoryIds?: string[] }
 export interface TransactionPage { items: Transaction[]; total: number; offset: number; limit: number }
 
 function transactionPageQuery(filters: TransactionPageRequest): string {
@@ -20,6 +24,10 @@ function transactionPageQuery(filters: TransactionPageRequest): string {
   if (filters.budgetSpaceId) query.set('budgetSpaceId', filters.budgetSpaceId)
   if (filters.from) query.set('from', filters.from)
   if (filters.to) query.set('to', filters.to)
+  if (filters.sortBy && filters.sortDirection) {
+    query.set('sortBy', filters.sortBy)
+    query.set('sortDirection', filters.sortDirection)
+  }
   for (const kind of filters.kinds ?? []) query.append('kinds', kind)
   for (const id of filters.accountIds ?? []) query.append('accountIds', id)
   for (const id of filters.categoryIds ?? []) query.append('categoryIds', id)
@@ -39,25 +47,36 @@ export function onWalletAccessLost(listener: (id: string) => void): () => void {
   return () => walletAccessListeners.delete(listener)
 }
 
-export class ApiError extends Error { constructor(public readonly status: number, message: string) { super(message); this.name = 'ApiError' } }
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+    public readonly validationErrors: Record<string, string[]> = {},
+    public readonly code?: string,
+  ) { super(message); this.name = 'ApiError' }
+}
 
-async function responseMessage(response: Response): Promise<string> {
+async function responseError(response: Response): Promise<ApiError> {
   const body = await response.text()
-  if (!body) return t('auth.operationFailed')
+  if (!body) return new ApiError(response.status, t('auth.operationFailed'))
   try {
     const problem: unknown = JSON.parse(body)
     if (typeof problem === 'object' && problem !== null) {
       const data = problem as Record<string, unknown>
+      const code = typeof data.code === 'string' ? data.code : undefined
       if (typeof data.errors === 'object' && data.errors !== null) {
-        const messages = Object.values(data.errors).flatMap(value => Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [])
-        if (messages.length) return messages.join(' ')
+        const errors = Object.fromEntries(Object.entries(data.errors).map(([field, value]) => [
+          field, Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [],
+        ]))
+        const messages = Object.values(errors).flat()
+        if (messages.length) return new ApiError(response.status, messages.join(' '), errors, code)
       }
-      if (typeof data.message === 'string') return data.message
-      if (typeof data.detail === 'string') return data.detail
-      if (typeof data.title === 'string') return data.title
+      for (const message of [data.message, data.detail, data.title]) {
+        if (typeof message === 'string') return new ApiError(response.status, message, {}, code)
+      }
     }
   } catch { /* plain text is a supported fallback */ }
-  return body
+  return new ApiError(response.status, body)
 }
 
 let csrf: { session: ReturnType<typeof useSessionStore>; revision: string | null; token: Promise<string> } | undefined
@@ -66,7 +85,7 @@ function csrfToken(session: ReturnType<typeof useSessionStore>, revision: string
   if (csrf?.session === session && csrf.revision === revision) return csrf.token
   const token = fetch(`${apiBaseUrl}/auth/csrf`, { headers: { 'Accept-Language': locale.value }, cache: 'no-store' })
     .then(async response => {
-      if (!response.ok) throw new ApiError(response.status, await responseMessage(response))
+      if (!response.ok) throw await responseError(response)
       const { requestToken } = await response.json() as { requestToken: string }
       return requestToken
     })
@@ -100,9 +119,9 @@ export async function request<T>(path: string, init: RequestInit = {}, walletId?
       session.publish(null)
       sessionExpiredListeners.forEach(listener => listener())
     }
-    const message = response.status === 401 && path === '/auth/login'
-      ? t('auth.invalidCredentials') : await responseMessage(response)
-    throw new ApiError(response.status, message)
+    if (response.status === 401 && path === '/auth/login')
+      throw new ApiError(response.status, t('auth.invalidCredentials'))
+    throw await responseError(response)
   }
   if (response.status === 204) return undefined as T
   if (response.status === 202) {
@@ -154,6 +173,9 @@ export const api = {
   resendInvite: (id: string, inviteId: string) => request<void>(`${sharingPath(id)}/invitations/${encodeURIComponent(inviteId)}/resend`, { method: 'POST' }),
   cancelInvite: (id: string, inviteId: string) => request<void>(`${sharingPath(id)}/invitations/${encodeURIComponent(inviteId)}`, { method: 'DELETE' }),
   acceptInvite: (token: string) => request<{ budgetSpaceId: string }>('/budget-spaces/invitations/accept', { method: 'POST', body: JSON.stringify({ token }) }),
+  receivedInvites: () => request<ReceivedBudgetSpaceInvitation[]>('/budget-spaces/invitations'),
+  acceptReceivedInvite: (id: string) =>
+    request<{ budgetSpaceId: string }>(`/budget-spaces/invitations/${encodeURIComponent(id)}/accept`, { method: 'POST' }),
   changeWalletRole: (id: string, userId: string, role: BudgetSpaceRole) => request<void>(`${sharingPath(id)}/members/${encodeURIComponent(userId)}`, { method: 'PUT', body: JSON.stringify({ role }) }),
   removeWalletMember: (id: string, userId: string) => request<void>(`${sharingPath(id)}/members/${encodeURIComponent(userId)}`, { method: 'DELETE' }),
   leaveWallet: (id: string) => request<void>(`${sharingPath(id)}/membership`, { method: 'DELETE' }),
@@ -174,6 +196,8 @@ export const api = {
   login: (email: string, password: string) => request<AuthUser>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
   logout: () => request<void>('/auth/logout', { method: 'POST' }),
   forgotPassword: (email: string) => request<unknown>('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
+  passwordResetLink: (userId: string, token: string) =>
+    request<{ maskedEmail: string }>('/auth/reset-password/link', { method: 'POST', body: JSON.stringify({ userId, token }) }),
   resetPassword: (userId: string, token: string, newPassword: string) =>
     request<void>('/auth/reset-password', { method: 'POST', body: JSON.stringify({ userId, token, newPassword }) }),
   register: (email: string, password: string) => request<void>('/auth/register', { method: 'POST', body: JSON.stringify({ email, password }) }),

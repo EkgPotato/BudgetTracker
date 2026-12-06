@@ -1,6 +1,6 @@
 import { request } from '@/shared/api/client'
 
-export interface ReminderRule { daysBefore: number; calendarMonth: boolean; email: boolean; push: boolean }
+export interface ReminderRule { daysBefore: number; calendarMonth: boolean; email: boolean; push: boolean; monthsBefore?: number }
 export interface NotificationSettings { email: boolean; push: boolean; sendTime: string; language: 'pl' | 'en' }
 export interface BillReminder { id: string; walletId: string; walletName: string; name: string; rules: ReminderRule[] }
 export interface PersonalReminder { id: string; name: string; dueOn: string; rules: ReminderRule[] }

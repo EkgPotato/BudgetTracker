@@ -7,6 +7,7 @@ export interface CategoryLimit {
   spent: number
   remaining: number
   version: string
+  description?: string | null
 }
 
 export type BillFrequency = 'weekly' | 'monthly' | 'yearly'
@@ -58,10 +59,10 @@ export const walletPlanningApi = {
   limits(walletId: string, month: string) {
     return request<CategoryLimit[]>(`${limitsPath(walletId)}?month=${encodeURIComponent(month)}`, {}, walletId)
   },
-  saveLimit(walletId: string, month: string, categoryId: string, planned: number, version?: string) {
+  saveLimit(walletId: string, month: string, categoryId: string, planned: number, version?: string, description?: string) {
     return request<void>(`${limitsPath(walletId)}/${encodeURIComponent(categoryId)}?month=${encodeURIComponent(month)}`, {
       method: 'PUT',
-      body: JSON.stringify({ planned, version }),
+      body: JSON.stringify({ planned, version, description }),
     })
   },
   deleteLimit(walletId: string, month: string, item: CategoryLimit) {

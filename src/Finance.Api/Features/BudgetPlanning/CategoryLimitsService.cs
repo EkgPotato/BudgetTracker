@@ -44,7 +44,7 @@ public sealed class CategoryLimitsService(FinanceDbContext database, BudgetSpace
         {
             var spent = spendingByCategory.GetValueOrDefault(limit.CategoryId);
             return new CategoryLimitResponse(limit.CategoryId, limit.Category!.Name, limit.Planned, spent,
-                limit.Planned - spent, limit.Version);
+                limit.Planned - spent, limit.Version, limit.Description);
         }).ToList();
     }
 
@@ -59,12 +59,17 @@ public sealed class CategoryLimitsService(FinanceDbContext database, BudgetSpace
 
             var limit = await ForMonth(walletId, month).SingleOrDefaultAsync(item => item.CategoryId == categoryId, token);
             if (limit?.Version != request.Version) throw Conflict();
+            var description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
             if (limit is null)
                 database.CategoryLimits.Add(new CategoryLimit
-                    { BudgetSpaceId = walletId, CategoryId = categoryId, Month = month, Planned = request.Planned });
+                {
+                    BudgetSpaceId = walletId, CategoryId = categoryId, Month = month, Planned = request.Planned,
+                    Description = description
+                });
             else
             {
                 limit.Planned = request.Planned;
+                if (request.Description is not null) limit.Description = description;
                 limit.Version = Guid.NewGuid();
             }
             await SaveChangesAsync(token);
@@ -92,7 +97,8 @@ public sealed class CategoryLimitsService(FinanceDbContext database, BudgetSpace
                 !existing.Contains(limit.CategoryId) && limit.Category!.IsActive).ToListAsync(token);
             database.CategoryLimits.AddRange(previous.Select(limit => new CategoryLimit
             {
-                BudgetSpaceId = walletId, CategoryId = limit.CategoryId, Month = month, Planned = limit.Planned
+                BudgetSpaceId = walletId, CategoryId = limit.CategoryId, Month = month, Planned = limit.Planned,
+                Description = limit.Description
             }));
             await SaveChangesAsync(token);
             return true;

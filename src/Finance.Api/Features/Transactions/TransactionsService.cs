@@ -5,6 +5,7 @@ using Finance.Api.Errors;
 using Finance.Domain.Entities;
 using Finance.Domain.Enums;
 using Finance.Api.Features.Transfers;
+using System.Linq.Expressions;
 
 namespace Finance.Api.Features.Transactions;
 
@@ -39,7 +40,7 @@ public sealed class TransactionsService(FinanceDbContext database)
         if (filter.CategoryIds.Length > 0) query = query.Where(item => item.CategoryId.HasValue && filter.CategoryIds.Contains(item.CategoryId.Value));
 
         var total = await query.CountAsync(token);
-        var items = await ProjectTransactions(OrderTransactions(query).Skip(filter.Offset).Take(filter.Limit), ownerId)
+        var items = await ProjectTransactions(OrderTransactionPage(query, filter).Skip(filter.Offset).Take(filter.Limit), ownerId)
             .ToListAsync(token);
         return new TransactionPageResponse(items, total, filter.Offset, filter.Limit);
     }
@@ -113,6 +114,30 @@ public sealed class TransactionsService(FinanceDbContext database)
 
     private static IOrderedQueryable<FinancialTransaction> OrderTransactions(IQueryable<FinancialTransaction> query)
         => query.OrderByDescending(item => item.OccurredOn).ThenByDescending(item => item.CreatedAtUtc).ThenByDescending(item => item.Id);
+
+    private static IOrderedQueryable<FinancialTransaction> OrderTransactionPage(
+        IQueryable<FinancialTransaction> query, TransactionPageQuery filter)
+    {
+        var descending = filter.SortDirection == TransactionSortDirection.Descending;
+        var ordered = filter.SortBy switch
+        {
+            TransactionSortColumn.Kind => OrderBy(item => item.Kind),
+            TransactionSortColumn.Category => OrderBy(item => item.Category == null ? null :
+                item.Category.ParentCategory == null ? item.Category.Name : item.Category.ParentCategory.Name),
+            TransactionSortColumn.Subcategory => OrderBy(item => item.Category == null ||
+                item.Category.ParentCategory == null ? null : item.Category.Name),
+            TransactionSortColumn.Account => OrderBy(item => item.Account!.Name),
+            TransactionSortColumn.Date => OrderBy(item => item.OccurredOn),
+            TransactionSortColumn.Amount => OrderBy(item =>
+                item.Kind == TransactionKind.Expense || item.Kind == TransactionKind.TransferDebit ? -item.Amount : item.Amount),
+            _ => null
+        };
+        return ordered is null ? OrderTransactions(query) : ordered.ThenByDescending(item => item.OccurredOn)
+            .ThenByDescending(item => item.CreatedAtUtc).ThenByDescending(item => item.Id);
+
+        IOrderedQueryable<FinancialTransaction> OrderBy<TKey>(Expression<Func<FinancialTransaction, TKey>> key) =>
+            descending ? query.OrderByDescending(key) : query.OrderBy(key);
+    }
 
     private IQueryable<TransactionResponse> ProjectTransactions(IQueryable<FinancialTransaction> query, string userId)
     {

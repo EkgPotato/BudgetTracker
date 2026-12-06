@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -111,6 +112,49 @@ public sealed class NotificationTests
         await bills.ResolveAsync(owner.Id, wallet.Id, bill.Id, dueOn,
             new(BillOccurrenceStatus.Skipped, due.Version, null, null), Token);
         Assert.Empty(await schedule.DueAsync(threeDaysBefore, time.Now, Token, pushTarget));
+    }
+
+    [Theory]
+    [InlineData(2, 2026, 4, 30)]
+    [InlineData(12, 2027, 2, 28)]
+    public async Task Bill_reminders_find_advance_dates_beyond_31_days(int lead, int year, int month, int day)
+    {
+        await using var database = new FinanceDbContext(CreateOptions());
+        var owner = User("owner");
+        database.Users.Add(owner);
+        var wallet = BudgetSpaceFixture.Create(owner.Id, "Household");
+        var account = new Account { BudgetSpace = wallet, Name = "Bank" };
+        var category = new Category { BudgetSpace = wallet, Name = "Bills", AppliesTo = TransactionKind.Expense };
+        database.Accounts.Add(account);
+        database.Categories.Add(category);
+        await database.SaveChangesAsync(Token);
+
+        var time = new FrozenTime(Morning);
+        var push = PushOptions();
+        var bills = new RecurringBillsService(database, new BudgetSpaceAccess(database), time);
+        var dueOn = new DateOnly(year, month, day);
+        await bills.CreateAsync(owner.Id, wallet.Id, new("Insurance", 50m, account.Id, category.Id,
+            dueOn, BillFrequency.Yearly), Token);
+        var bill = Assert.Single(database.RecurringBills);
+        var notifications = new NotificationsService(database, time, push);
+        await notifications.SetSettingsAsync(owner.Id, new(true, false, new TimeOnly(9, 0), "pl"), Token);
+        var rule = new ReminderRule(0, false, true, false, MonthsBefore: lead);
+        var request = new BillReminderRequest([rule]);
+        Assert.Empty(request.Validate(new ValidationContext(request)));
+        await notifications.SetBillAsync(owner.Id, bill.Id, request, Token);
+        Assert.Equal(rule, Assert.Single(Assert.Single((await notifications.GetAsync(owner.Id, Token)).Bills).Rules));
+
+        var schedule = new ReminderSchedule(database, push);
+        var target = Assert.Single(await schedule.DueAsync(Today, Morning, Token));
+        Assert.Equal(dueOn, target.Source.DueOn);
+        Assert.Equal("owner@example.test", target.Email);
+    }
+
+    [Fact]
+    public void Equivalent_legacy_and_explicit_months_are_duplicate_rules()
+    {
+        var request = new BillReminderRequest([new(0, true, true, false), new(0, false, false, true, MonthsBefore: 1)]);
+        Assert.Single(request.Validate(new ValidationContext(request)));
     }
 
     [Theory]

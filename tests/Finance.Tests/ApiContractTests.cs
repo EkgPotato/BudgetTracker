@@ -152,7 +152,7 @@ public sealed class ApiContractTests : IClassFixture<ApiContractTests.TestApiFac
         Assert.Equal(known.StatusCode, unknown.StatusCode);
         Assert.Equal(await known.Content.ReadAsStringAsync(), await unknown.Content.ReadAsStringAsync());
         var link = await factory.Email.WaitForResetLink(email);
-        Assert.Equal("/reset-hasla", link.AbsolutePath);
+        Assert.Equal("/reset-password", link.AbsolutePath);
         Assert.Empty(link.Query);
         var fragment = QueryHelpers.ParseQuery(link.Fragment.TrimStart('#'));
         var request = new
@@ -162,6 +162,13 @@ public sealed class ApiContractTests : IClassFixture<ApiContractTests.TestApiFac
             newPassword = "ChangedPass123!"
         };
         var invalid = new { request.userId, token = "aW52YWxpZA", request.newPassword };
+        var linkRequest = new { request.userId, request.token };
+        using var linkDetails = await guest.PostAsJsonAsync("/api/auth/reset-password/link", linkRequest);
+        Assert.Equal(HttpStatusCode.OK, linkDetails.StatusCode);
+        Assert.True(linkDetails.Headers.CacheControl?.NoStore == true);
+        var accountHint = await linkDetails.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal($"{email[0]}•••@example.test", accountHint.GetProperty("maskedEmail").GetString());
+        Assert.Equal(HttpStatusCode.BadRequest, (await guest.PostAsJsonAsync("/api/auth/reset-password/link", invalid)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await guest.PostAsJsonAsync("/api/auth/reset-password", invalid)).StatusCode);
         using (var scope = factory.Services.CreateScope())
         {
@@ -174,6 +181,7 @@ public sealed class ApiContractTests : IClassFixture<ApiContractTests.TestApiFac
         Assert.Equal(HttpStatusCode.NoContent, (await guest.PostAsJsonAsync("/api/auth/reset-password", request)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await signedIn.GetAsync("/api/auth/me")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await guest.PostAsJsonAsync("/api/auth/reset-password", request)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await guest.PostAsJsonAsync("/api/auth/reset-password/link", linkRequest)).StatusCode);
         using (var scope = factory.Services.CreateScope())
         {
             var account = await scope.ServiceProvider.GetRequiredService<UserManager<FinanceUser>>().FindByIdAsync(request.userId);
