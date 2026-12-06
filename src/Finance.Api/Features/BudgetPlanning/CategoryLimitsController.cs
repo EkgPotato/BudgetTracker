@@ -1,5 +1,5 @@
 using System.Globalization;
-using Finance.Api.Api;
+using Finance.Api.Auth;
 using Finance.Api.Errors;
 using Finance.Api.Validators;
 using Microsoft.AspNetCore.Mvc;
@@ -10,7 +10,7 @@ public sealed record CategoryLimitResponse(Guid CategoryId, string CategoryName,
     decimal Remaining, Guid Version, string? Description);
 public sealed record CategoryLimitRequest(decimal Planned, Guid? Version = null, string? Description = null);
 
-[Route("api/budget-spaces/{walletId:guid}/category-limits")]
+[Route(AuthenticatedRoutes.CategoryLimits)]
 public sealed class CategoryLimitsController(CategoryLimitsService limits) : AuthenticatedController
 {
     [HttpGet]

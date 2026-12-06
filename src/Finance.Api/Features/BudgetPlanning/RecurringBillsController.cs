@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using Finance.Api.Api;
+using Finance.Api.Auth;
 using Finance.Api.Validators;
 using Finance.Domain.Enums;
 using Microsoft.AspNetCore.Mvc;
@@ -37,7 +37,7 @@ public sealed record ResolveBillOccurrenceRequest(BillOccurrenceStatus Status, G
     }
 }
 
-[Route("api/budget-spaces/{walletId:guid}/recurring-bills")]
+[Route(AuthenticatedRoutes.RecurringBills)]
 public sealed class RecurringBillsController(RecurringBillsService bills) : AuthenticatedController
 {
     [HttpGet]

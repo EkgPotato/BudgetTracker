@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Finance.Api.Features.Accounts;
 
-[Route("api/accounts")]
+[Route(AuthenticatedRoutes.Accounts)]
 public sealed class AccountsController(AccountsService accounts, BudgetSpaceAccess access) : AuthenticatedController
 {
     [HttpGet]

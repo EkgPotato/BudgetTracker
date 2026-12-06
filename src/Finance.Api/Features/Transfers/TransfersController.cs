@@ -1,9 +1,9 @@
-using Finance.Api.Api;
+using Finance.Api.Auth;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Finance.Api.Features.Transfers;
 
-[Route("api")]
+[Route(AuthenticatedRoutes.Root)]
 public sealed class TransfersController(TransfersService transfers) : AuthenticatedController
 {
     [HttpGet("transfer-accounts")]

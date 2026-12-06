@@ -1,10 +1,10 @@
-using Finance.Api.Api;
+using Finance.Api.Auth;
 using Finance.Domain.Enums;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Finance.Api.Features.BudgetSpaces;
 
-[Route("api/budget-spaces")]
+[Route(AuthenticatedRoutes.BudgetSpaces)]
 public sealed class BudgetSpacesController(BudgetSpacesService budgetSpaces) : AuthenticatedController
 {
     [HttpGet]

@@ -1,6 +1,6 @@
 import { locale, t } from '@/shared/i18n/index'
 import { useSessionStore, type AuthUser } from '@/shared/stores/session'
-import type { Account, AccountType, BudgetSpace, BudgetSpaceRole, BudgetSpaceSharing, Category, Dashboard, DateRangeReport, MonthlyReport, OperationKind, ReceivedBudgetSpaceInvitation, Transaction, TransactionKind, TransferAccount } from './types'
+import type { Account, AccountType, BudgetSpace, BudgetSpaceRole, BudgetSpaceSharing, Category, Dashboard, DateRangeReport, OperationKind, ReceivedBudgetSpaceInvitation, Transaction, TransactionKind, TransferAccount } from './types'
 import '@/shared/i18n/locales/sessionRecovery'
 
 const apiBaseUrl = '/api'
@@ -191,7 +191,6 @@ export const api = {
   transferAccounts: () => request<TransferAccount[]>('/transfer-accounts'),
   transferCopy: (id: string) => request<TransferCopy>(`/transactions/${id}/transfer-copy`),
   createTransfer: (data: CreateTransferRequest) => request<void>('/transfers', { method: 'POST', body: JSON.stringify(data) }),
-  report: (value: string, budgetSpaceId?: string) => { const [year, month] = value.split('-'); return walletRead<MonthlyReport>(`/reports/monthly?year=${year}&month=${Number(month)}`, budgetSpaceId) },
   reportRange: (from: string, to: string, budgetSpaceId?: string) => walletRead<DateRangeReport>(`/reports?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, budgetSpaceId),
   login: (email: string, password: string) => request<AuthUser>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
   logout: () => request<void>('/auth/logout', { method: 'POST' }),

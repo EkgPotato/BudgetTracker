@@ -10,13 +10,14 @@ using Finance.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
-namespace Finance.Tests;
+namespace Finance.Tests.Features.Reports;
 
-public sealed class MonthlyReportTests
+public sealed class ReportsService_ReportAsync
 {
     [Fact]
-    public async Task MonthlyReport_ExcludesOpeningBalancesFromIncomeExpensesAndCategories()
+    public async Task ReportAsync_ShouldExcludeOpeningBalances_WhenCalculatingTotalsAndCategories()
     {
+        // Arrange
         var date = new DateOnly(2026, 11, 1);
         await using var database = CreateDatabase();
         var reports = await SeedReportAsync(database,
@@ -26,15 +27,19 @@ public sealed class MonthlyReportTests
             new FinancialTransaction { Kind = TransactionKind.Expense, Amount = 1_200m, OccurredOn = date, Category = new Category { Name = "Mieszkanie" } }
         ]);
 
-        var result = await reports.MonthlyReportAsync("user", 2026, 11, null, CancellationToken.None);
+        // Act
+        var result = await reports.ReportAsync("user", date, date.AddMonths(1).AddDays(-1), null, CancellationToken.None);
+
+        // Assert
         Assert.Equal(8_000m, result.Income);
         Assert.Equal(1_200m, result.Expenses);
         Assert.Equal(2, result.Categories.Count);
     }
 
     [Fact]
-    public async Task DateRangeReport_UsesInclusiveBoundariesAndExcludesTransfers()
+    public async Task ReportAsync_ShouldIncludeBoundaryDatesAndExcludeTransfers_WhenCalculatingReport()
     {
+        // Arrange
         var from = new DateOnly(2026, 11, 10);
         await using var database = CreateDatabase();
         var reports = await SeedReportAsync(database,
@@ -45,8 +50,10 @@ public sealed class MonthlyReportTests
             new FinancialTransaction { Kind = TransactionKind.Expense, Amount = 30m, OccurredOn = from.AddDays(2) }
         ]);
 
+        // Act
         var result = await reports.ReportAsync("user", from, from.AddDays(1), null, CancellationToken.None);
 
+        // Assert
         Assert.Equal(25m, result.Income);
         Assert.Equal(10m, result.Expenses);
         Assert.Equal(2, result.Categories.Count);
@@ -54,7 +61,7 @@ public sealed class MonthlyReportTests
 
     private static async Task<ReportsService> SeedReportAsync(FinanceDbContext database, FinancialTransaction[] transactions)
     {
-        var wallet = BudgetSpaceFixture.Create("user", "Monthly report");
+        var wallet = BudgetSpaceFixture.Create("user", "Report budget");
         var account = new Account { Name = "Report account", BudgetSpace = wallet };
         foreach (var transaction in transactions)
         {

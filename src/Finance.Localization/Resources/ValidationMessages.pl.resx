@@ -47,6 +47,7 @@
   <data name="DemoPasswordMissing" xml:space="preserve"><value>Skonfiguruj Testing:DemoPassword przed uruchomieniem środowiska testowego.</value></data>
   <data name="DemoUserCreationFailed" xml:space="preserve"><value>Nie udało się utworzyć użytkownika demonstracyjnego.</value></data>
   <data name="InvalidToken" xml:space="preserve"><value>Nieprawidłowy token.</value></data>
+  <data name="MissingUserIdentifier" xml:space="preserve"><value>Brakuje identyfikatora użytkownika.</value></data>
   <data name="RevokedToken" xml:space="preserve"><value>Token został unieważniony.</value></data>
   <data name="SmtpConfigurationInvalid" xml:space="preserve"><value>Skonfiguruj host SMTP oraz adres nadawcy.</value></data>
   <data name="SmtpTimeoutInvalid" xml:space="preserve"><value>Limit czasu SMTP musi być dodatni.</value></data>

@@ -1,10 +1,10 @@
-using Finance.Api.Api;
+using Finance.Api.Auth;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
 namespace Finance.Api.Features.BudgetSpaces;
 
-[Route("api/budget-spaces")]
+[Route(AuthenticatedRoutes.BudgetSpaces)]
 public sealed class BudgetSpaceSharingController(BudgetSpaceSharingService sharing) : AuthenticatedController
 {
     [HttpGet("{spaceId:guid}/sharing")]

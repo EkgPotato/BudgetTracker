@@ -1,9 +1,9 @@
-using Finance.Api.Api;
+using Finance.Api.Auth;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Finance.Api.Features.Notifications;
 
-[Route("api/notifications")]
+[Route(AuthenticatedRoutes.Notifications)]
 public sealed class NotificationsController(NotificationsService notifications) : AuthenticatedController
 {
     [HttpGet]

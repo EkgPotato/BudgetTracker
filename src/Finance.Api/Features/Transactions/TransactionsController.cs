@@ -1,4 +1,4 @@
-using Finance.Api.Api;
+using Finance.Api.Auth;
 using Finance.Api.Errors;
 using Finance.Api.Features.BudgetSpaces;
 using Finance.Api.Features.Transfers;
@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Finance.Api.Features.Transactions;
 
-[Route("api/transactions")]
+[Route(AuthenticatedRoutes.Transactions)]
 public sealed class TransactionsController(TransactionsService transactions, BudgetSpaceAccess access) : AuthenticatedController
 {
     [HttpGet]

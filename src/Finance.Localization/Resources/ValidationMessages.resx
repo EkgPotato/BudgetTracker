@@ -47,6 +47,7 @@
   <data name="DemoPasswordMissing" xml:space="preserve"><value>Configure Testing:DemoPassword before starting the testing environment.</value></data>
   <data name="DemoUserCreationFailed" xml:space="preserve"><value>Unable to create the demo user.</value></data>
   <data name="InvalidToken" xml:space="preserve"><value>Invalid token.</value></data>
+  <data name="MissingUserIdentifier" xml:space="preserve"><value>The user identifier is missing.</value></data>
   <data name="RevokedToken" xml:space="preserve"><value>Token has been revoked.</value></data>
   <data name="SmtpConfigurationInvalid" xml:space="preserve"><value>Configure the SMTP host and sender address.</value></data>
   <data name="SmtpTimeoutInvalid" xml:space="preserve"><value>SMTP timeout must be positive.</value></data>

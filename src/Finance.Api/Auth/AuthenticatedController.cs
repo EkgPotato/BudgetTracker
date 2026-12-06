@@ -3,7 +3,7 @@ using Finance.Api.Errors;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace Finance.Api.Api;
+namespace Finance.Api.Auth;
 
 [ApiController]
 [Authorize]

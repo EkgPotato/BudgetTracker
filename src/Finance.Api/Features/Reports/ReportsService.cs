@@ -25,14 +25,6 @@ public sealed class ReportsService(FinanceDbContext database, AccountsService ac
             recentTransactions);
     }
 
-    public async Task<MonthlyReportResponse> MonthlyReportAsync(string ownerId, int year, int month, Guid? budgetSpaceId, CancellationToken token)
-    {
-        var from = new DateOnly(year, month, 1);
-        var to = from.AddMonths(1).AddDays(-1);
-        var report = await BuildReportAsync(ownerId, from, to, budgetSpaceId, token);
-        return new MonthlyReportResponse(year, month, report.Income, report.Expenses, report.Categories);
-    }
-
     public async Task<DateRangeReportResponse> ReportAsync(string ownerId, DateOnly from, DateOnly to, Guid? budgetSpaceId, CancellationToken token)
     {
         var report = await BuildReportAsync(ownerId, from, to, budgetSpaceId, token);

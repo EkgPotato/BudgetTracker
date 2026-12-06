@@ -1,11 +1,11 @@
-using Finance.Api.Api;
+using Finance.Api.Auth;
 using Finance.Api.Errors;
 using Finance.Api.Features.BudgetSpaces;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Finance.Api.Features.Categories;
 
-[Route("api/categories")]
+[Route(AuthenticatedRoutes.Categories)]
 public sealed class CategoriesController(CategoriesService categories, BudgetSpaceAccess access) : AuthenticatedController
 {
     [HttpGet]

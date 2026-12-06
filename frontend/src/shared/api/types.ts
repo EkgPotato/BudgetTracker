@@ -23,6 +23,5 @@ export interface Account { id: string; budgetSpaceId: string; budgetSpaceName?: 
 export interface Category { id: string; budgetSpaceId: string; name: string; description?: string | null; appliesTo: TransactionKind; parentCategoryId?: string | null; isActive: boolean; sortOrder: number }
 export interface Transaction { id: string; accountId: string; categoryId?: string | null; kind: OperationKind; amount: number; occurredOn: string; description?: string; accountName?: string; categoryName?: string; parentCategoryName?: string; version: string; canDuplicateTransfer?: boolean }
 export interface ReportCategory { kind: TransactionKind; categoryId: string; category: string; total: number; count: number }
-export interface MonthlyReport { year: number; month: number; income: number; expenses: number; categories: ReportCategory[] }
 export interface DateRangeReport { from: string; to: string; income: number; expenses: number; categories: ReportCategory[] }
 export interface Dashboard { totalBalance: number; incomeThisMonth: number; expenseThisMonth: number; accounts: Account[]; recentTransactions: Transaction[] }
