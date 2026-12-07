@@ -18,7 +18,7 @@ public sealed class AccountsService(FinanceDbContext database)
             .ToListAsync(token);
     }
 
-    public Task<AccountResponse?> CreateAccountAsync(string ownerId, AccountRequest request, CancellationToken token)
+    public Task<AccountResponse?> CreateAccountAsync(string ownerId, CreateAccountRequest request, CancellationToken token)
         => database.RunNamedMutationAsync<AccountResponse?>(async () =>
     {
         var spaces = database.AccessibleSpaces(ownerId, ownerOnly: true);
@@ -44,7 +44,7 @@ public sealed class AccountsService(FinanceDbContext database)
         return await ReadBalanceAsync(account.Id, token);
     }, token);
 
-    public Task<AccountResponse?> UpdateAccountAsync(string ownerId, Guid accountId, AccountRequest request, CancellationToken token)
+    public Task<AccountResponse?> UpdateAccountAsync(string ownerId, Guid accountId, UpdateAccountRequest request, CancellationToken token)
         => database.RunNamedMutationAsync<AccountResponse?>(async () =>
     {
         var spaces = database.AccessibleSpaces(ownerId, ownerOnly: true);

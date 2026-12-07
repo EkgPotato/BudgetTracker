@@ -18,6 +18,9 @@
   <data name="BudgetSpaceNameRequired" xml:space="preserve"><value>Enter a budget name of up to 100 characters.</value></data>
   <data name="BudgetSpaceNameAlreadyExists" xml:space="preserve"><value>You already have a wallet with this name.</value></data>
   <data name="AccountNameRequired" xml:space="preserve"><value>Enter an account name of up to 100 characters.</value></data>
+  <data name="AccountDescriptionTooLong" xml:space="preserve"><value>Enter an account description of 500 characters or fewer.</value></data>
+  <data name="AccountTypeInvalid" xml:space="preserve"><value>Select a bank or savings account.</value></data>
+  <data name="OpeningBalanceInvalid" xml:space="preserve"><value>Enter an opening balance between 0 and 999,999,999,999,999.99 with at most two decimal places.</value></data>
   <data name="OpeningBalanceNonNegative" xml:space="preserve"><value>Enter a non-negative opening balance with at most two decimal places.</value></data>
   <data name="NameRequired" xml:space="preserve"><value>Enter a name of up to 100 characters.</value></data>
   <data name="AccountInvalid" xml:space="preserve"><value>Enter a valid account name, type, and opening balance with at most two decimal places.</value></data>

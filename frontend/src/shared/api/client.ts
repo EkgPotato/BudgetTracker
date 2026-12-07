@@ -5,6 +5,7 @@ import '@/shared/i18n/locales/sessionRecovery'
 
 const apiBaseUrl = '/api'
 export interface CreateAccountRequest { budgetSpaceId: string; name: string; description?: string; type: AccountType; openingBalance: number; openingBalanceDate?: string }
+export interface UpdateAccountRequest { budgetSpaceId: string; name: string; description?: string; type: AccountType }
 export interface CreateCategoryRequest { budgetSpaceId: string; name: string; description?: string; appliesTo: TransactionKind; parentCategoryId: string | null; sortOrder: number }
 export interface CreateTransactionRequest { accountId: string; categoryId: string; kind: TransactionKind; amount: number; occurredOn: string; description: string }
 export interface CreateTransferRequest { sourceAccountId: string; destinationAccountId: string; amount: number; occurredOn: string; description: string; shareNote: boolean }
@@ -180,7 +181,7 @@ export const api = {
   removeWalletMember: (id: string, userId: string) => request<void>(`${sharingPath(id)}/members/${encodeURIComponent(userId)}`, { method: 'DELETE' }),
   leaveWallet: (id: string) => request<void>(`${sharingPath(id)}/membership`, { method: 'DELETE' }),
   createAccount: (data: CreateAccountRequest) => request<Account>('/accounts', { method: 'POST', body: JSON.stringify(data) }),
-  updateAccount: (id: string, data: CreateAccountRequest) => request<Account>(`/accounts/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  updateAccount: (id: string, data: UpdateAccountRequest) => request<Account>(`/accounts/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   archiveAccount: (id: string) => request<void>(`/accounts/${id}`, { method: 'DELETE' }),
   createCategory: (data: CreateCategoryRequest) => request<Category>('/categories', { method: 'POST', body: JSON.stringify(data) }),
   updateCategory: (id: string, data: CreateCategoryRequest) => request<Category>(`/categories/${id}`, { method: 'PUT', body: JSON.stringify(data) }),

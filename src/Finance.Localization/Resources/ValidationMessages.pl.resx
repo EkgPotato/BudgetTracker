@@ -18,6 +18,9 @@
   <data name="BudgetSpaceNameRequired" xml:space="preserve"><value>Podaj nazwę budżetu o długości do 100 znaków.</value></data>
   <data name="BudgetSpaceNameAlreadyExists" xml:space="preserve"><value>Masz już portfel o takiej nazwie.</value></data>
   <data name="AccountNameRequired" xml:space="preserve"><value>Podaj nazwę konta o długości do 100 znaków.</value></data>
+  <data name="AccountDescriptionTooLong" xml:space="preserve"><value>Podaj opis konta o długości do 500 znaków.</value></data>
+  <data name="AccountTypeInvalid" xml:space="preserve"><value>Wybierz konto bankowe lub oszczędnościowe.</value></data>
+  <data name="OpeningBalanceInvalid" xml:space="preserve"><value>Podaj saldo początkowe od 0 do 999 999 999 999 999,99 z maksymalnie dwoma miejscami po przecinku.</value></data>
   <data name="OpeningBalanceNonNegative" xml:space="preserve"><value>Podaj nieujemne saldo otwarcia z maksymalnie dwoma miejscami po przecinku.</value></data>
   <data name="NameRequired" xml:space="preserve"><value>Podaj nazwę o długości do 100 znaków.</value></data>
   <data name="AccountInvalid" xml:space="preserve"><value>Podaj prawidłową nazwę i typ konta oraz saldo otwarcia z maksymalnie dwoma miejscami po przecinku.</value></data>

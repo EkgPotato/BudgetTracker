@@ -45,7 +45,7 @@ async function save(): Promise<void> {
   busy.value = true
   try {
     if (editingAccount.value) {
-      await api.updateAccount(editingAccount.value.id, { ...form.value, budgetSpaceId: activeId.value, openingBalance: 0 })
+      await api.updateAccount(editingAccount.value.id, { budgetSpaceId: activeId.value, name: form.value.name, description: form.value.description, type: form.value.type })
       saved.value = t('finance.accounts.updated')
     } else {
       await api.createAccount({ ...form.value, budgetSpaceId: activeId.value })

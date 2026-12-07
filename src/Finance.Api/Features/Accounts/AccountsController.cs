@@ -16,14 +16,14 @@ public sealed class AccountsController(AccountsService accounts, BudgetSpaceAcce
     }
 
     [HttpPost]
-    public async Task<ActionResult<AccountResponse>> CreateAccount(AccountRequest request, CancellationToken token)
+    public async Task<ActionResult<AccountResponse>> CreateAccount(CreateAccountRequest request, CancellationToken token)
     {
         var account = await accounts.CreateAccountAsync(UserId, request, token);
         return account is null ? NotFound() : Created($"/api/accounts/{account.Id}", account);
     }
 
     [HttpPut("{accountId:guid}")]
-    public async Task<ActionResult<AccountResponse>> UpdateAccount(Guid accountId, AccountRequest request,
+    public async Task<ActionResult<AccountResponse>> UpdateAccount(Guid accountId, UpdateAccountRequest request,
         CancellationToken token)
     {
         var account = await accounts.UpdateAccountAsync(UserId, accountId, request, token);
