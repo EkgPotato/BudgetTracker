@@ -7,7 +7,7 @@ using Finance.Domain.Enums;
 
 namespace Finance.Api.Features.Reports;
 
-public sealed class ReportsService(FinanceDbContext database, AccountsService accountsService, TransactionsService transactionsService)
+public sealed class ReportsService(FinanceDbContext database, IAccountsService accountsService, TransactionsService transactionsService)
 {
     public async Task<DashboardResponse> DashboardAsync(string ownerId, Guid? budgetSpaceId, CancellationToken token)
     {

@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations;
 using Finance.Domain.Enums;
 
 namespace Finance.Api.Features.Accounts;
@@ -12,9 +11,4 @@ public sealed record UpdateAccountRequest(
     Guid BudgetSpaceId,
     string? Name,
     AccountType Type,
-    string? Description = null) : IValidatableObject
-{
-    /// <summary>Returns field-specific errors for invalid account update values.</summary>
-    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
-        => AccountRequestValidation.Validate(Name, Type, Description);
-}
+    string? Description = null);

@@ -9,6 +9,9 @@ public static class AuthenticatedRoutes
     /// <summary>Defines the accounts route.</summary>
     public const string Accounts = Prefix + "/accounts";
 
+    /// <summary>Identifies an account by its GUID.</summary>
+    public const string AccountId = "{accountId:guid}";
+
     /// <summary>Defines the budget spaces route.</summary>
     public const string BudgetSpaces = Prefix + "/budget-spaces";
 

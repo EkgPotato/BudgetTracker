@@ -78,6 +78,7 @@
   <data name="BudgetInvitationEmailBody" xml:space="preserve"><value>You've been invited to the Podlicz wallet “{0}”. You have 7 days to accept. Sign in with the address that received this invitation.</value></data>
   <data name="BudgetInvitationEmailAction" xml:space="preserve"><value>View invitation</value></data>
   <data name="AccountNameAlreadyExists" xml:space="preserve"><value>An account with this name already exists in this wallet.</value></data>
+  <data name="AccountNotFound" xml:space="preserve"><value>The account was not found.</value></data>
   <data name="CategoryNameAlreadyExists" xml:space="preserve"><value>A category with this name already exists at this level.</value></data>
   <data name="CategoryTypeConflict" xml:space="preserve"><value>This category is used by incompatible subcategories, transactions, limits or recurring bills.</value></data>
   <data name="CategoryConcurrentChange" xml:space="preserve"><value>The category was changed by another operation. Refresh and try again.</value></data>

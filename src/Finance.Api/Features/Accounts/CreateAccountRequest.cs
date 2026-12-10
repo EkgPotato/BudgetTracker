@@ -1,5 +1,3 @@
-using System.ComponentModel.DataAnnotations;
-using Finance.Api.Validators;
 using Finance.Domain.Enums;
 
 namespace Finance.Api.Features.Accounts;
@@ -17,19 +15,4 @@ public sealed record CreateAccountRequest(
     AccountType Type,
     decimal? OpeningBalance,
     DateOnly? OpeningBalanceDate,
-    string? Description = null) : IValidatableObject
-{
-    /// <summary>Returns field-specific errors for invalid account creation values.</summary>
-    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
-    {
-        foreach (var error in AccountRequestValidation.Validate(Name, Type, Description))
-        {
-            yield return error;
-        }
-
-        if (OpeningBalance is { } amount && !InputLimits.IsValidAmount(amount))
-        {
-            yield return InputLimits.Error(nameof(OpeningBalance), AccountValidationMessages.OpeningBalanceInvalid);
-        }
-    }
-}
+    string? Description = null);

@@ -78,6 +78,7 @@
   <data name="BudgetInvitationEmailBody" xml:space="preserve"><value>Masz zaproszenie do portfela „{0}” w Podlicz. Możesz je przyjąć w ciągu 7 dni. Zaloguj się adresem, na który wysłano zaproszenie.</value></data>
   <data name="BudgetInvitationEmailAction" xml:space="preserve"><value>Zobacz zaproszenie</value></data>
   <data name="AccountNameAlreadyExists" xml:space="preserve"><value>Konto o tej nazwie już istnieje w tym portfelu.</value></data>
+  <data name="AccountNotFound" xml:space="preserve"><value>Nie znaleziono konta.</value></data>
   <data name="CategoryNameAlreadyExists" xml:space="preserve"><value>Kategoria o tej nazwie już istnieje na tym poziomie.</value></data>
   <data name="CategoryTypeConflict" xml:space="preserve"><value>Tę kategorię wykorzystują podkategorie, transakcje, limity lub rachunki cykliczne niezgodne z nowym typem.</value></data>
   <data name="CategoryConcurrentChange" xml:space="preserve"><value>Kategoria zmieniła się w trakcie tej operacji. Odśwież dane i spróbuj ponownie.</value></data>
