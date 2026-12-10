@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Finance.Api.Features.Reports;
 
 [Route(AuthenticatedRoutes.Root)]
-public sealed class ReportsController(ReportsService reports, BudgetSpaceAccess access) : AuthenticatedController
+public sealed class ReportsController(ReportsService reports, IBudgetSpaceAccess access) : AuthenticatedController
 {
     [HttpGet("dashboard")]
     public async Task<ActionResult<DashboardResponse>> GetDashboard([FromQuery] Guid? budgetSpaceId, CancellationToken token)

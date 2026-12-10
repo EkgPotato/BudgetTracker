@@ -108,13 +108,15 @@ Frontend requests should send the selected language as `Accept-Language` so API 
 
 ## Database migrations
 
-The database is initialized by the migration in `src/Finance.Infrastructure/Data/Migrations`. Apply migrations as a controlled deployment step; the API does not apply migrations when it starts:
+The `InitialCreate` migration in `src/Finance.Infrastructure/Data/Migrations` creates the full schema in an empty database. Databases created with the previous migration history need a separate upgrade plan. Do not apply `InitialCreate` directly to them.
+
+The API does not apply migrations on startup. To initialize a new database, run the following command before deploying the API.
 
 ```powershell
 dotnet ef database update --project src/Finance.Infrastructure --startup-project src/Finance.Api
 ```
 
-Apply the migrations before deploying the updated API. `EnforceRootCategoryNames` adds a unique index on root names per wallet and transaction type. For existing duplicates, it keeps one name and assigns available numeric suffixes to the others while retaining category IDs and their transaction and subcategory references. Deploy the frontend and API together so the frontend can read the standardized error details and confirm email changes.
+Deploy the frontend and API together so the frontend can read the standardized error details and confirm email changes.
 
 Wallet invitations use the same SMTP configuration as email confirmation. The production frontend URL comes from `PODLICZ_DOMAIN`. For local links, set `FINANCE_FRONTEND_URL` with Docker Compose or `Mailpit__FrontendUrl` when running the API directly.
 

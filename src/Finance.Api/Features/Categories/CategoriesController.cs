@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Finance.Api.Features.Categories;
 
 [Route(AuthenticatedRoutes.Categories)]
-public sealed class CategoriesController(CategoriesService categories, BudgetSpaceAccess access) : AuthenticatedController
+public sealed class CategoriesController(CategoriesService categories, IBudgetSpaceAccess access) : AuthenticatedController
 {
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<CategoryResponse>>> GetCategories([FromQuery] Guid? budgetSpaceId,

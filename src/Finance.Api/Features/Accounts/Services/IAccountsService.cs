@@ -1,4 +1,6 @@
-namespace Finance.Api.Features.Accounts;
+using Finance.Api.Features.Accounts.Contracts;
+
+namespace Finance.Api.Features.Accounts.Services;
 
 /// <summary>Reads account data and persists changes requested by an authorized caller.</summary>
 public interface IAccountsService

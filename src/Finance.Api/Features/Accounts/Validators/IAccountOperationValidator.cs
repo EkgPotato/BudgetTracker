@@ -1,6 +1,7 @@
 using Finance.Api.Errors;
+using Finance.Api.Features.Accounts.Contracts;
 
-namespace Finance.Api.Features.Accounts;
+namespace Finance.Api.Features.Accounts.Validators;
 
 /// <summary>Checks whether the current user may perform an account operation.</summary>
 public interface IAccountOperationValidator

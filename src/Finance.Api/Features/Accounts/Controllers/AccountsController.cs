@@ -1,8 +1,11 @@
 using Finance.Api.Auth;
+using Finance.Api.Features.Accounts.Contracts;
+using Finance.Api.Features.Accounts.Services;
+using Finance.Api.Features.Accounts.Validators;
 using Finance.Api.Helpers;
 using Microsoft.AspNetCore.Mvc;
 
-namespace Finance.Api.Features.Accounts;
+namespace Finance.Api.Features.Accounts.Controllers;
 
 /// <summary>Validates account operations and returns their HTTP responses.</summary>
 [Route(AuthenticatedRoutes.Accounts)]

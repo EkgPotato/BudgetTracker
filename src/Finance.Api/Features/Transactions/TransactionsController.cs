@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Finance.Api.Features.Transactions;
 
 [Route(AuthenticatedRoutes.Transactions)]
-public sealed class TransactionsController(TransactionsService transactions, BudgetSpaceAccess access) : AuthenticatedController
+public sealed class TransactionsController(TransactionsService transactions, IBudgetSpaceAccess access) : AuthenticatedController
 {
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<TransactionResponse>>> GetTransactions([FromQuery] Guid? budgetSpaceId,

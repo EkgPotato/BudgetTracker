@@ -1,4 +1,4 @@
-using Finance.Api.Features.Accounts;
+using Finance.Api.Features.Accounts.Contracts;
 using Finance.Api.Features.Transactions;
 
 namespace Finance.Api.Features.Reports;

@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Finance.Api.Features.BudgetPlanning;
 
-public sealed class RecurringBillsService(FinanceDbContext database, BudgetSpaceAccess access, TimeProvider timeProvider)
+public sealed class RecurringBillsService(FinanceDbContext database, IBudgetSpaceAccess access, TimeProvider timeProvider)
 {
     public async Task<RecurringBillsResponse> ListAsync(string userId, Guid walletId, CancellationToken token)
     {

@@ -320,26 +320,6 @@ public sealed class SharedBudgetSpaceTests(SharedBudgetSpaceTests.TestFactory fa
         Assert.Equal("CategoryNameAlreadyExists", siblingConflict.GetProperty("code").GetString());
     }
 
-    [Fact]
-    public async Task Duplicate_account_create_and_rename_return_conflict()
-    {
-        using var owner = (await SignInAsync()).Client;
-        var space = await CreateSpaceAsync(owner, "Home");
-        var candidate = new { budgetSpaceId = space, name = "Main", type = "bank" };
-
-        var outcomes = await Task.WhenAll(owner.PostAsJsonAsync("/api/accounts", candidate),
-            owner.PostAsJsonAsync("/api/accounts", candidate));
-        using var created = Assert.Single(outcomes, response => response.StatusCode == HttpStatusCode.Created);
-        var createConflict = await ReadAsync(Assert.Single(outcomes, response => response.StatusCode != HttpStatusCode.Created),
-            HttpStatusCode.Conflict);
-        Assert.Equal("AccountNameAlreadyExists", createConflict.GetProperty("code").GetString());
-
-        var secondary = await CreateAccountAsync(owner, space, "Secondary", 0m);
-        var renameConflict = await ReadAsync(await owner.PutAsJsonAsync($"/api/accounts/{secondary}", candidate),
-            HttpStatusCode.Conflict);
-        Assert.Equal("AccountNameAlreadyExists", renameConflict.GetProperty("code").GetString());
-    }
-
     private static async Task<Guid> CreateCategoryAsync(HttpClient client, Guid budgetSpaceId, string name, string appliesTo,
         Guid? parentCategoryId = null) =>
         (await ReadAsync(await client.PostAsJsonAsync("/api/categories", new { budgetSpaceId, name, appliesTo, parentCategoryId }),

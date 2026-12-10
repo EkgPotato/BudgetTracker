@@ -1,6 +1,6 @@
 using Finance.Domain.Enums;
 
-namespace Finance.Api.Features.Accounts;
+namespace Finance.Api.Features.Accounts.Contracts;
 
 /// <summary>Contains the editable properties of an existing account.</summary>
 /// <param name="BudgetSpaceId">The budget space that owns the account.</param>

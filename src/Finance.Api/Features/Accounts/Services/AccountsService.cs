@@ -1,10 +1,11 @@
+using Finance.Api.Features.Accounts.Contracts;
 using Finance.Api.Features.BudgetSpaces;
 using Finance.Domain.Entities;
 using Finance.Domain.Enums;
 using Finance.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
-namespace Finance.Api.Features.Accounts;
+namespace Finance.Api.Features.Accounts.Services;
 
 /// <summary>Queries account balances and persists account changes.</summary>
 public sealed class AccountsService(FinanceDbContext database) : IAccountsService

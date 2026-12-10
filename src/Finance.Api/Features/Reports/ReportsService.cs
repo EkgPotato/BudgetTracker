@@ -1,7 +1,7 @@
 using Finance.Api.Features.BudgetSpaces;
 using Finance.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
-using Finance.Api.Features.Accounts;
+using Finance.Api.Features.Accounts.Services;
 using Finance.Api.Features.Transactions;
 using Finance.Domain.Enums;
 

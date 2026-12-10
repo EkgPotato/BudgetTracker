@@ -1,4 +1,4 @@
-namespace Finance.Api.Features.Accounts;
+namespace Finance.Api.Features.Accounts.Validators;
 
 /// <summary>Defines localization keys for account request validation.</summary>
 internal static class AccountValidationMessages

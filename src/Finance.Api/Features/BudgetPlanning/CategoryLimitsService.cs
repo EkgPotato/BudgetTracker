@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Finance.Api.Features.BudgetPlanning;
 
-public sealed class CategoryLimitsService(FinanceDbContext database, BudgetSpaceAccess access)
+public sealed class CategoryLimitsService(FinanceDbContext database, IBudgetSpaceAccess access)
 {
     public async Task<IReadOnlyList<CategoryLimitResponse>> ListAsync(string userId, Guid walletId, DateOnly month,
         CancellationToken token)

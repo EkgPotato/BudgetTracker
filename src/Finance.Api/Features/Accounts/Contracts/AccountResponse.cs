@@ -1,6 +1,6 @@
 using Finance.Domain.Enums;
 
-namespace Finance.Api.Features.Accounts;
+namespace Finance.Api.Features.Accounts.Contracts;
 
 /// <summary>Represents account information returned by the API.</summary>
 /// <param name="Id">The account identifier.</param>

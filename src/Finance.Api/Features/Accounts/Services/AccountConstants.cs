@@ -1,4 +1,4 @@
-namespace Finance.Api.Features.Accounts;
+namespace Finance.Api.Features.Accounts.Services;
 
 /// <summary>Defines persisted account transaction descriptions.</summary>
 internal static class AccountConstants

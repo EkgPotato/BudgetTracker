@@ -1,12 +1,14 @@
 using Finance.Api.Errors;
+using Finance.Api.Features.Accounts.Contracts;
+using Finance.Api.Features.Accounts.Services;
 using Finance.Api.Features.BudgetSpaces;
 using Finance.Api.Validators;
 using Finance.Domain.Enums;
 
-namespace Finance.Api.Features.Accounts;
+namespace Finance.Api.Features.Accounts.Validators;
 
 /// <summary>Validates account fields before checking permissions and name availability.</summary>
-public sealed class AccountOperationValidator(IAccountsService accounts, BudgetSpaceAccess access)
+public sealed class AccountOperationValidator(IAccountsService accounts, IBudgetSpaceAccess access)
     : IAccountOperationValidator
 {
     /// <inheritdoc />
